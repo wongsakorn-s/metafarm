@@ -6,6 +6,8 @@
 //   • วางแล้วบันทึกทันที (POST intent=reorder, order=id,id,…) ถ้าบันทึกไม่ได้ จะคืนลำดับเดิมและแจ้งสาเหตุ
 // ลำดับบนสุด = แสดงก่อนบนเว็บ · ไม่มี JS: ใช้ปุ่มเลื่อนขึ้น/ลงใน <noscript> แทน
 
+import { orderPayload, placeNear as placeOrder, restoreOrder, sameOrder, stepOrder } from '../lib/gallery-sort-core.ts';
+
 const statusEl = document.getElementById('sort-status');
 const live = document.getElementById('sort-live');
 const say = (msg: string, bad = false) => {
@@ -35,9 +37,23 @@ function renumber(ul: HTMLElement) {
 
 let saving = false;
 
+/** จัดลำดับ DOM ให้ตรงกับลำดับที่ให้มา (รายการที่ไม่มี li บนหน้าจะข้าม) */
+function arrange(ul: HTMLElement, order: string[]) {
+  const byId = new Map([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].map((n) => [n.dataset.photoId!, n]));
+  order.forEach((id) => { const n = byId.get(id); if (n) ul.appendChild(n); });
+}
+
+/** ย้าย li ไปวางก่อนรายการที่อยู่ถัดจากมันในลำดับ order (ขยับเฉพาะรูปที่ลาก) */
+function moveTo(ul: HTMLElement, li: HTMLElement, order: string[]) {
+  const i = order.indexOf(li.dataset.photoId!);
+  const nextId = order[i + 1];
+  const next = nextId ? [...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].find((n) => n.dataset.photoId === nextId) ?? null : null;
+  ul.insertBefore(li, next);
+}
+
 async function save(ul: HTMLElement, before: string[]): Promise<void> {
   const after = idsOf(ul);
-  if (after.join() === before.join()) return;
+  if (sameOrder(after, before)) return;
   saving = true;
   ul.setAttribute('aria-busy', 'true');
   say('กำลังบันทึกลำดับ…');
@@ -45,7 +61,7 @@ async function save(ul: HTMLElement, before: string[]): Promise<void> {
     const fd = new FormData();
     fd.set('intent', 'reorder');
     fd.set('category', ul.dataset.category!);
-    fd.set('order', after.join(','));
+    fd.set('order', orderPayload(after));
     const r = await fetch(location.pathname, { method: 'POST', body: fd, headers: { Accept: 'application/json' }, credentials: 'same-origin', redirect: 'manual' });
     // เซสชันหมดอายุ = ถูกส่งไปหน้าล็อกอิน (redirect) ถือว่าไม่สำเร็จ
     if (r.type === 'opaqueredirect' || r.redirected) throw new Error('เซสชันหมดอายุ — เข้าสู่ระบบใหม่แล้วลองอีกครั้ง');
@@ -54,8 +70,7 @@ async function save(ul: HTMLElement, before: string[]): Promise<void> {
     say('บันทึกลำดับแล้ว — หน้าเว็บอาจแสดงลำดับเก่าอีกไม่เกิน 1 นาที');
   } catch (e) {
     // คืนลำดับเดิม
-    const byId = new Map([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].map((li) => [li.dataset.photoId!, li]));
-    before.forEach((id) => { const li = byId.get(id); if (li) ul.appendChild(li); });
+    arrange(ul, restoreOrder(idsOf(ul), before));
     renumber(ul);
     say(`ยังไม่ได้บันทึกลำดับ: ${e instanceof Error ? e.message : 'เครือข่ายมีปัญหา'} (คืนลำดับเดิมให้แล้ว)`, true);
   } finally {
@@ -67,9 +82,9 @@ async function save(ul: HTMLElement, before: string[]): Promise<void> {
 /** ย้าย li ไปไว้ "ก่อน/หลัง" target ตามทิศที่ลากมา (ตัดการสั่นไปมาเมื่อเมาส์อยู่บนรูปเดียวกัน) */
 function placeNear(ul: HTMLElement, li: HTMLElement, target: HTMLElement) {
   if (target === li || target.parentElement !== ul) return;
-  const kids = [...ul.children];
-  if (kids.indexOf(target) < kids.indexOf(li)) ul.insertBefore(li, target);
-  else ul.insertBefore(li, target.nextSibling);
+  const cur = idsOf(ul);
+  const next = placeOrder(cur, li.dataset.photoId!, target.dataset.photoId!);
+  if (!sameOrder(next, cur)) moveTo(ul, li, next);
 }
 
 function startPointerDrag(ul: HTMLElement, li: HTMLElement, e: PointerEvent) {
@@ -120,10 +135,7 @@ function startPointerDrag(ul: HTMLElement, li: HTMLElement, e: PointerEvent) {
     ghost.remove();
     li.classList.remove('opacity-30');
     document.documentElement.classList.remove('select-none');
-    if (cancel) {
-      const byId = new Map([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].map((n) => [n.dataset.photoId!, n]));
-      before.forEach((id) => { const n = byId.get(id); if (n) ul.appendChild(n); });
-    }
+    if (cancel) arrange(ul, restoreOrder(idsOf(ul), before));
     renumber(ul);
     if (!cancel) void save(ul, before);
   };
@@ -147,8 +159,7 @@ function attachKeyboard(ul: HTMLElement, handle: HTMLButtonElement) {
     handle.setAttribute('aria-pressed', 'false');
     g.li.classList.remove('ring-2', 'ring-palm-500');
     if (cancel) {
-      const byId = new Map([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].map((n) => [n.dataset.photoId!, n]));
-      g.before.forEach((id) => { const n = byId.get(id); if (n) ul.appendChild(n); });
+      arrange(ul, restoreOrder(idsOf(ul), g.before));
       renumber(ul);
       handle.focus();
       say(`ยกเลิก รูปกลับไปอยู่ที่ตำแหน่ง ${position()}`);
@@ -172,14 +183,13 @@ function attachKeyboard(ul: HTMLElement, handle: HTMLButtonElement) {
     const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp', fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
     if (!back && !fwd) return;
     e.preventDefault();
-    const kids = [...ul.children];
-    const i = kids.indexOf(grabbed.li);
-    const to = i + (back ? -1 : 1);
-    if (to < 0 || to >= kids.length) { say(`รูปอยู่ที่ตำแหน่ง ${i + 1} สุดทางแล้ว`); return; }
-    placeNear(ul, grabbed.li, kids[to] as HTMLElement);
+    const total = idsOf(ul).length;
+    const next = stepOrder(idsOf(ul), grabbed.li.dataset.photoId!, back ? -1 : 1);
+    if (!next) { say(`รูปอยู่ที่ตำแหน่ง ${position()} สุดทางแล้ว`); return; }
+    moveTo(ul, grabbed.li, next);
     renumber(ul);
     handle.focus(); // ย้าย DOM แล้วโฟกัสหลุด → ดึงกลับ
-    say(`ย้ายไปตำแหน่ง ${position()} จาก ${kids.length}`);
+    say(`ย้ายไปตำแหน่ง ${position()} จาก ${total}`);
   });
   // เสียโฟกัสจริง (กด Tab ไปที่อื่น) = ยกเลิก · แต่การย้าย <li> ใน DOM ทำให้เบราว์เซอร์ส่ง blur ชั่วคราวด้วย
   // จึงรอหนึ่งจังหวะ แล้วดูว่าโฟกัสกลับมาที่จุดจับแล้วหรือยัง (เรา focus() กลับให้หลังย้ายทุกครั้ง)
