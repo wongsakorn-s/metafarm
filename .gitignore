@@ -25,3 +25,6 @@ private/
 .agent/
 .agents/
 .claude/skills/ui-ux-pro-max/
+# local agent/tool state (ไม่มีไฟล์ .claude ใดถูก track — ตั้งค่าส่วนตัวของผู้ใช้)
+.claude/
+skills-lock.json
