@@ -418,10 +418,6 @@ export async function searchHiveCodes(db: Db, q: string, limit = 12): Promise<st
   return rows.map((r) => r.code);
 }
 
-/**
- * รูปที่เปิดสาธารณะได้: รูปสมุดพก (passport) ทุกรัง
- * และรูปขาย (sale) เฉพาะรังที่ตั้งขายอยู่และยังไม่ขาย — รูปอื่น/คีย์ที่เดาเอาเองจะไม่ผ่าน
- */
 // ---------- Gallery (/gallery) ----------
 
 /** รูปในหน้า Gallery: เฉพาะหมวด คีย์รูป และคำบรรยาย (ไม่มีผู้อัปโหลด/เวลา) · ใหม่ก่อนในแต่ละหมวด */
@@ -445,6 +441,10 @@ export async function getGallery(db: Db): Promise<PublicGalleryPhoto[]> {
     .orderBy(galleryPhotos.category, desc(galleryPhotos.sortOrder), desc(galleryPhotos.id));
 }
 
+/**
+ * รูปที่เปิดสาธารณะได้: รูปสมุดพก (passport) ทุกรัง
+ * และรูปขาย (sale) เฉพาะรังที่ตั้งขายอยู่และยังไม่ขาย — รูปอื่น/คีย์ที่เดาเอาเองจะไม่ผ่าน
+ */
 export async function isPublicMediaKey(db: Db, key: string): Promise<boolean> {
   // รูป Gallery: เปิดทุกรูปที่ยังอยู่ในตาราง (ลบแล้ว = 404)
   if (key.startsWith('gallery/')) {
