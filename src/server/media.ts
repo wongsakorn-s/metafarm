@@ -17,6 +17,7 @@ import {
   remainingSlots,
   stripMetadata,
   type ImageKind,
+  type ImageType,
 } from '../lib/media.ts';
 import { movedOrder, reorderedIds } from '../lib/photo-order.ts';
 import { posterKeyOf } from '../lib/video.ts';
@@ -34,7 +35,85 @@ export async function listMedia(db: Db, hiveId: number): Promise<MediaRow[]> {
 const audit = (db: Db, user: SessionUser, action: string, hiveId: number, diff?: unknown) =>
   db.insert(auditLogs).values({ userId: user.id, action, entity: 'hive', entityId: hiveId, diff: diff ?? null });
 
-/** อัปโหลดรูป: ตรวจชนิดจากไบต์จริง, ขนาด, และจำนวนสูงสุดต่อชนิด */
+/** ไฟล์ทั้งหมดของรูป/วิดีโอหนึ่งรายการใน R2: รูปเต็ม รูปย่อ รูปกลาง และภาพปกวิดีโอ (ถ้าเป็น .mp4) */
+export const filesOfKey = (key: string): string[] => [...new Set([...imageKeysOf(key), ...(key.endsWith('.mp4') ? [posterKeyOf(key)] : [])])];
+
+/** ลบไฟล์ของรายการใน R2 (ไม่ทิ้ง error — ลบซ้ำได้) */
+export async function deleteKeyFiles(bucket: R2Bucket, key: string): Promise<void> {
+  await bucket.delete(filesOfKey(key)).catch(() => {});
+}
+
+/**
+ * แผนการบันทึกชุดรูป (ส่วนที่แต่ละชุดต่างกัน): จำนวนช่องว่าง ลำดับเริ่มต้น การสร้างคีย์ และการบันทึกแถวในฐานข้อมูล
+ * ส่วนที่เหมือนกัน (ตรวจไฟล์ ตรวจซ้ำจากชุดเดิม เก็บใน R2 ลบเมื่อบันทึกไม่สำเร็จ) อยู่ใน ingestImages
+ */
+export interface IngestPlan {
+  /** ช่องว่างที่ยังเพิ่มได้ในชุดนี้ */
+  slots: number;
+  /** ข้อความเมื่อเต็มแล้ว (ขึ้นให้ผู้ใช้เห็นต่อไฟล์นั้น) */
+  fullReason: string;
+  /** รหัสชุดจาก batchIdOf (null = ไม่ได้ส่ง) */
+  batch: string | null;
+  thumbs: File[];
+  mediums: File[];
+  /** เลขลำดับของรูปแรกที่เพิ่ม และทิศทางของรูปถัดไป (+1 หรือ -1) */
+  firstOrder: number;
+  step: 1 | -1;
+  keyFor: (id: string, ext: ImageType['ext']) => string;
+  /** มีคีย์นี้ในฐานข้อมูลแล้วหรือยัง (ใช้กับการส่งซ้ำ) */
+  exists: (key: string) => Promise<boolean>;
+  /** บันทึกแถวและ audit ใน batch เดียว (ตั้ง cover ด้วยถ้าต้องใช้) */
+  save: (key: string, order: number) => Promise<void>;
+}
+
+/** อัปโหลดชุดรูป: ตรวจชนิดจากไบต์จริง ขนาด จำนวน และลบ GPS ก่อนเก็บ — ใช้ร่วมกันทุกชุดรูป */
+export async function ingestImages(bucket: R2Bucket, files: File[], plan: IngestPlan): Promise<{ added: number; skipped: Skipped[] }> {
+  const skipped: Skipped[] = [];
+  let added = 0;
+  let slots = plan.slots;
+  let order = plan.firstOrder;
+
+  for (const [i, file] of files.entries()) {
+    const name = file.name || `ไฟล์ที่ ${i + 1}`;
+    if (i >= MAX_FILES_PER_REQUEST) { skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` }); continue; }
+    if (file.size === 0) { skipped.push({ name, reason: 'ไฟล์ว่าง' }); continue; }
+    if (file.size > MAX_UPLOAD_BYTES) { skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }); continue; }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = detectImageType(bytes);
+    if (!type) { skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' }); continue; }
+
+    const key = plan.keyFor(plan.batch ? `${plan.batch}-${i}` : crypto.randomUUID(), type.ext);
+    if (plan.batch && (await plan.exists(key))) { added++; continue; } // บันทึกไว้แล้วจากครั้งก่อน — นับว่าสำเร็จ ไม่ใช้ช่องเพิ่ม
+    if (slots <= 0) { skipped.push({ name, reason: plan.fullReason }); continue; }
+
+    await bucket.put(key, stripMetadata(bytes), { httpMetadata: { contentType: type.mime } });
+    await putVariants(bucket, key, plan.thumbs[i], plan.mediums[i]);
+    try {
+      await plan.save(key, order);
+    } catch (e) {
+      // คำขอชุดเดิมที่มาพร้อมกันบันทึกคีย์นี้ไปแล้ว (ชน unique r2_key) → ไฟล์ใน R2 เป็นของแถวนั้น ห้ามลบ
+      if (plan.batch && (await plan.exists(key))) { added++; continue; }
+      await deleteKeyFiles(bucket, key); // ไม่ทิ้งไฟล์ค้างใน R2 ถ้าบันทึกฐานข้อมูลไม่สำเร็จ
+      throw e;
+    }
+    added++; slots--; order += plan.step;
+  }
+  return { added, skipped };
+}
+
+/** แยกชิ้นส่วนของฟอร์มอัปโหลด: ไฟล์ต้นฉบับ (ข้ามไฟล์ว่าง) รูปย่อ/รูปกลาง (ลำดับเดียวกัน) และรหัสชุด */
+export function formPhotoParts(form: FormData): { files: File[]; thumbs: File[]; mediums: File[]; batch: string } {
+  const asFile = (f: FormDataEntryValue) => (f instanceof File ? f : new File([], ''));
+  return {
+    files: form.getAll('file').filter((f): f is File => f instanceof File && f.size > 0),
+    thumbs: form.getAll('thumb').map(asFile),
+    mediums: form.getAll('medium').map(asFile),
+    batch: String(form.get('batch') ?? ''),
+  };
+}
+
+/** อัปโหลดรูปรัง: ตรวจชนิดจากไบต์จริง, ขนาด, และจำนวนสูงสุดต่อชนิด */
 export async function uploadImages(
   db: Db,
   bucket: R2Bucket,
@@ -49,34 +128,18 @@ export async function uploadImages(
   /** รูปขนาดกลาง 800px จากเบราว์เซอร์ ลำดับเดียวกับ files (ไม่บังคับ เหมือนรูปย่อ) */
   mediums: File[] = [],
 ): Promise<{ added: number; skipped: Skipped[] }> {
-  const skipped: Skipped[] = [];
-  let added = 0;
-  const batchId = batchIdOf(batch);
-
   const existing = (await listMedia(db, hive.id)).filter((m) => m.kind === kind);
-  let slots = remainingSlots(kind, existing.length);
-  let order = existing.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
-
-  for (const [i, file] of files.entries()) {
-    const name = file.name || `ไฟล์ที่ ${i + 1}`;
-    if (i >= MAX_FILES_PER_REQUEST) { skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` }); continue; }
-    if (file.size === 0) { skipped.push({ name, reason: 'ไฟล์ว่าง' }); continue; }
-    if (file.size > MAX_UPLOAD_BYTES) { skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }); continue; }
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = detectImageType(bytes);
-    if (!type) { skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' }); continue; }
-
-    const key = mediaKey(hive.code, kind, batchId ? `${batchId}-${i}` : crypto.randomUUID(), type.ext);
-    if (batchId && (await db.select({ id: hiveMedia.id }).from(hiveMedia).where(eq(hiveMedia.r2Key, key)).limit(1)).length) {
-      added++; // บันทึกไว้แล้วจากครั้งก่อน — นับว่าสำเร็จ ไม่ใช้ช่องเพิ่ม
-      continue;
-    }
-    if (slots <= 0) { skipped.push({ name, reason: `เต็มแล้ว (สูงสุด ${LIMITS[kind]} รูป)` }); continue; }
-    // ลบพิกัด GPS/ข้อมูลกล้องก่อนเก็บ (รูปรังขึ้นหน้าสาธารณะ)
-    await bucket.put(key, stripMetadata(bytes), { httpMetadata: { contentType: type.mime } });
-    await putVariants(bucket, key, thumbs[i], mediums[i]);
-    try {
+  return ingestImages(bucket, files, {
+    slots: remainingSlots(kind, existing.length),
+    fullReason: `เต็มแล้ว (สูงสุด ${LIMITS[kind]} รูป)`,
+    batch: batchIdOf(batch),
+    thumbs,
+    mediums,
+    firstOrder: existing.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1,
+    step: 1,
+    keyFor: (id, ext) => mediaKey(hive.code, kind, id, ext),
+    exists: async (key) => (await db.select({ id: hiveMedia.id }).from(hiveMedia).where(eq(hiveMedia.r2Key, key)).limit(1)).length > 0,
+    save: async (key, order) => {
       await db.batch([
         db.insert(hiveMedia).values({
           hiveId: hive.id,
@@ -87,18 +150,8 @@ export async function uploadImages(
         }),
         audit(db, user, 'media.add', hive.id, { kind, key }),
       ]);
-    } catch (e) {
-      // คำขอชุดเดิมที่มาพร้อมกันบันทึกคีย์นี้ไปแล้ว (ชน unique r2_key) → ไฟล์ใน R2 เป็นของแถวนั้น ห้ามลบ
-      if (batchId && (await db.select({ id: hiveMedia.id }).from(hiveMedia).where(eq(hiveMedia.r2Key, key)).limit(1)).length) {
-        added++;
-        continue;
-      }
-      await bucket.delete(imageKeysOf(key)).catch(() => {}); // ไม่ทิ้งไฟล์ค้างใน R2 ถ้าบันทึกฐานข้อมูลไม่สำเร็จ
-      throw e;
-    }
-    added++; slots--; order++;
-  }
-  return { added, skipped };
+    },
+  });
 }
 
 async function validVariant(f: File | undefined, maxBytes: number): Promise<{ bytes: Uint8Array; mime: string } | null> {
@@ -125,7 +178,7 @@ export async function deleteMedia(db: Db, bucket: R2Bucket, user: SessionUser, h
     db.delete(hiveMedia).where(eq(hiveMedia.id, row.id)),
     audit(db, user, 'media.delete', hive.id, { kind: row.kind, key: row.r2Key, youtubeId: row.youtubeId }),
   ]);
-  if (row.r2Key) await bucket.delete([...imageKeysOf(row.r2Key), posterKeyOf(row.r2Key)]).catch(() => {});
+  if (row.r2Key) await deleteKeyFiles(bucket, row.r2Key);
   return { ok: true };
 }
 

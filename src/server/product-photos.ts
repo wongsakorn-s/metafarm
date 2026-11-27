@@ -2,12 +2,12 @@
 // หน้าสาธารณะอ่านผ่าน getPublicProducts ใน src/server/public.ts
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { auditLogs, productPhotos, products } from '../db/schema.ts';
-import { batchIdOf, detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { batchIdOf } from '../lib/media.ts';
 import { movedOrder, reorderedIds, type PhotoDir } from '../lib/photo-order.ts';
 import { productPhotoKey, productPhotoLimit } from '../lib/product-photos.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
-import { putVariants, type Skipped } from './media.ts';
+import { deleteKeyFiles, ingestImages, type Skipped } from './media.ts';
 
 export type ProductPhotoRow = typeof productPhotos.$inferSelect;
 
@@ -37,44 +37,25 @@ export async function uploadProductPhotos(
   const p = await db.query.products.findFirst({ where: eq(products.id, productId), columns: { id: true, slug: true, category: true } });
   if (!p) return { added: 0, skipped: [], error: 'ไม่พบสินค้านี้' };
   const max = productPhotoLimit(p.category);
-  const skipped: Skipped[] = [];
-  let added = 0;
-  const batchId = batchIdOf(opts.batch);
   const [stat] = await db.select({ n: sql<number>`count(*)`, low: sql<number>`coalesce(min(${productPhotos.sortOrder}), 1)` }).from(productPhotos).where(eq(productPhotos.productId, p.id));
-  let slots = max - (stat?.n ?? 0);
   // รูปใหม่ต่อท้ายรายการ (เลขน้อยสุด) — รูปปกไม่เปลี่ยนเมื่อเพิ่มรูป ต้องการเปลี่ยนให้ลากเรียงเอง
-  let order = (stat?.low ?? 1) - 1;
-  const exists = async (key: string) => (await db.select({ id: productPhotos.id }).from(productPhotos).where(eq(productPhotos.r2Key, key)).limit(1)).length > 0;
-
-  for (const [i, file] of files.entries()) {
-    const name = file.name || `ไฟล์ที่ ${i + 1}`;
-    if (i >= MAX_FILES_PER_REQUEST) { skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` }); continue; }
-    if (file.size === 0) { skipped.push({ name, reason: 'ไฟล์ว่าง' }); continue; }
-    if (file.size > MAX_UPLOAD_BYTES) { skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }); continue; }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = detectImageType(bytes);
-    if (!type) { skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' }); continue; }
-
-    const key = productPhotoKey(p.slug, batchId ? `${batchId}-${i}` : crypto.randomUUID(), type.ext);
-    if (batchId && (await exists(key))) { added++; continue; } // บันทึกไว้แล้วจากครั้งก่อน
-    if (slots <= 0) { skipped.push({ name, reason: `สินค้านี้ใส่ได้ไม่เกิน ${max} รูป — ลบรูปเก่าก่อน` }); continue; }
-
-    await bucket.put(key, stripMetadata(bytes), { httpMetadata: { contentType: type.mime } });
-    await putVariants(bucket, key, opts.thumbs?.[i], opts.mediums?.[i]);
-    try {
-      await db.batch([
+  return ingestImages(bucket, files, {
+    slots: max - (stat?.n ?? 0),
+    fullReason: `สินค้านี้ใส่ได้ไม่เกิน ${max} รูป — ลบรูปเก่าก่อน`,
+    batch: batchIdOf(opts.batch),
+    thumbs: opts.thumbs ?? [],
+    mediums: opts.mediums ?? [],
+    firstOrder: (stat?.low ?? 1) - 1,
+    step: -1,
+    keyFor: (id, ext) => productPhotoKey(p.slug, id, ext),
+    exists: async (key) => (await db.select({ id: productPhotos.id }).from(productPhotos).where(eq(productPhotos.r2Key, key)).limit(1)).length > 0,
+    save: (key, order) =>
+      db.batch([
         db.insert(productPhotos).values({ productId: p.id, r2Key: key, sortOrder: order, createdBy: user.id }),
         syncCover(db, p.id),
         audit(db, user, 'product.photo.add', p.id, { key }),
-      ]);
-    } catch (e) {
-      if (batchId && (await exists(key))) { added++; continue; } // คำขอชุดเดิมที่มาพร้อมกันบันทึกไปแล้ว — ไฟล์เป็นของแถวนั้น ห้ามลบ
-      await bucket.delete(imageKeysOf(key)).catch(() => {});
-      throw e;
-    }
-    added++; slots--; order--;
-  }
-  return { added, skipped };
+      ]).then(() => undefined),
+  });
 }
 
 type OrderRow = { id: number; sortOrder: number };
@@ -127,6 +108,6 @@ export async function deleteProductPhoto(db: Db, bucket: R2Bucket, user: Session
     syncCover(db, row.productId),
     audit(db, user, 'product.photo.delete', row.productId, { key: row.r2Key }),
   ]);
-  await bucket.delete(imageKeysOf(row.r2Key)).catch(() => {});
+  await deleteKeyFiles(bucket, row.r2Key);
   return { ok: true };
 }

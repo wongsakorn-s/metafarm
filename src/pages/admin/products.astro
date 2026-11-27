@@ -7,6 +7,7 @@ import SalesTabs from '../../components/SalesTabs.astro';
 import { getDb } from '../../server/db.ts';
 import { getMedia } from '../../server/db.ts';
 import { deleteProductPhoto, listProductPhotos, moveProductPhoto, reorderProductPhotos, uploadProductPhotos } from '../../server/product-photos.ts';
+import { formPhotoParts } from '../../server/media.ts';
 import { productPhotoLimit } from '../../lib/product-photos.ts';
 import { MAX_FILES_PER_REQUEST, thumbUrl, uploadSummary } from '../../lib/media.ts';
 import { placeholder } from '../../lib/placeholders.ts';
@@ -83,13 +84,11 @@ if (Astro.request.method === 'POST') {
     }
   } else if (intent === 'photo_upload') {
     const productId = Number(form.get('productId'));
-    const files = form.getAll('file').filter((f): f is File => f instanceof File && f.size > 0);
+    const { files, thumbs, mediums, batch } = formPhotoParts(form);
     const back = (msg: string) => `/admin/products?${new URLSearchParams({ msg })}#p-${productId}`;
     if (files.length === 0) error = 'ยังไม่ได้เลือกรูป';
     else {
-      const thumbs = form.getAll('thumb').map((f) => (f instanceof File ? f : new File([], '')));
-      const mediums = form.getAll('medium').map((f) => (f instanceof File ? f : new File([], '')));
-      const r = await uploadProductPhotos(db, getMedia(), user, productId, files, { batch: String(form.get('batch') ?? ''), thumbs, mediums });
+      const r = await uploadProductPhotos(db, getMedia(), user, productId, files, { batch, thumbs, mediums });
       const message = r.error ?? uploadSummary(r.added, r.skipped);
       // สคริปต์อัปโหลด/คิวรอสต้องรู้ผลจริง (422 เมื่อข้ามทุกไฟล์)
       if (wantsJson(Astro.request)) return jsonResult({ ok: r.added > 0, message, added: r.added, skipped: r.skipped, redirect: back(message) });

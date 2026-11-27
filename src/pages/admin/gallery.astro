@@ -9,6 +9,7 @@ import { getDb, getMedia } from '../../server/db.ts';
 import { deleteGalleryPhoto, listGalleryAdmin, moveGalleryPhoto, reorderGalleryPhotos, updateGalleryCaption, uploadGalleryPhotos } from '../../server/gallery.ts';
 import { captionSchema, GALLERY_CATEGORIES, GALLERY_MAX_PER_CATEGORY, galleryCategory, isGalleryCategory } from '../../lib/gallery.ts';
 import { MAX_FILES_PER_REQUEST, thumbUrl, uploadSummary } from '../../lib/media.ts';
+import { formPhotoParts } from '../../server/media.ts';
 import { posterKeyOf } from '../../lib/video.ts';
 import { jsonResult, wantsJson } from '../../lib/http.ts';
 
@@ -28,15 +29,13 @@ if (Astro.request.method === 'POST') {
 
   if (intent === 'upload') {
     const category = form.get('category');
-    const files = form.getAll('file').filter((f): f is File => f instanceof File && f.size > 0);
+    const { files, thumbs, mediums, batch } = formPhotoParts(form);
     const caption = captionSchema.safeParse(form.get('caption') ?? '');
     if (!isGalleryCategory(category)) error = 'เลือกหมวดรูป';
     else if (files.length === 0) error = 'ยังไม่ได้เลือกไฟล์';
     else if (!caption.success) error = caption.error.issues[0]?.message ?? 'คำบรรยายไม่ถูกต้อง';
     else {
-      const thumbs = form.getAll('thumb').map((f) => (f instanceof File ? f : new File([], '')));
-      const mediums = form.getAll('medium').map((f) => (f instanceof File ? f : new File([], '')));
-      const r = await uploadGalleryPhotos(db, getMedia(), user, category, files, { batch: String(form.get('batch') ?? ''), thumbs, mediums, caption: caption.data });
+      const r = await uploadGalleryPhotos(db, getMedia(), user, category, files, { batch, thumbs, mediums, caption: caption.data });
       const message = uploadSummary(r.added, r.skipped);
       const redirect = `/admin/gallery?${new URLSearchParams({ msg: message, c: category })}#${category}`;
       // สคริปต์อัปโหลด/คิวรอส่งต้องรู้ผลจริง (422 เมื่อข้ามทุกไฟล์)

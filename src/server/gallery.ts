@@ -2,12 +2,12 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { auditLogs, galleryPhotos } from '../db/schema.ts';
 import { GALLERY_MAX_PER_CATEGORY, galleryCategory, galleryKey, type GalleryCategory } from '../lib/gallery.ts';
-import { batchIdOf, detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { batchIdOf } from '../lib/media.ts';
 import { movedOrder, reorderedIds, type PhotoDir } from '../lib/photo-order.ts';
 import { posterKeyOf } from '../lib/video.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
-import { putVariants, type Skipped } from './media.ts';
+import { deleteKeyFiles, ingestImages, type Skipped } from './media.ts';
 
 export type GalleryRow = typeof galleryPhotos.$inferSelect;
 
@@ -31,43 +31,23 @@ export async function uploadGalleryPhotos(
   files: File[],
   opts: { batch?: string; thumbs?: File[]; mediums?: File[]; caption?: string } = {},
 ): Promise<{ added: number; skipped: Skipped[] }> {
-  const skipped: Skipped[] = [];
-  let added = 0;
-  const batchId = batchIdOf(opts.batch);
   const [stat] = await db.select({ n: sql<number>`count(*)`, top: sql<number>`coalesce(max(${galleryPhotos.sortOrder}), 0)` }).from(galleryPhotos).where(eq(galleryPhotos.category, category));
-  let slots = GALLERY_MAX_PER_CATEGORY - (stat?.n ?? 0);
-  let order = (stat?.top ?? 0) + 1;
-  const exists = async (key: string) => (await db.select({ id: galleryPhotos.id }).from(galleryPhotos).where(eq(galleryPhotos.r2Key, key)).limit(1)).length > 0;
-
-  for (const [i, file] of files.entries()) {
-    const name = file.name || `ไฟล์ที่ ${i + 1}`;
-    if (i >= MAX_FILES_PER_REQUEST) { skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` }); continue; }
-    if (file.size === 0) { skipped.push({ name, reason: 'ไฟล์ว่าง' }); continue; }
-    if (file.size > MAX_UPLOAD_BYTES) { skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }); continue; }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = detectImageType(bytes);
-    if (!type) { skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' }); continue; }
-
-    const key = galleryKey(category, batchId ? `${batchId}-${i}` : crypto.randomUUID(), type.ext);
-    if (batchId && (await exists(key))) { added++; continue; } // บันทึกไว้แล้วจากครั้งก่อน
-    if (slots <= 0) { skipped.push({ name, reason: `หมวดนี้เต็มแล้ว (สูงสุด ${GALLERY_MAX_PER_CATEGORY} รูป — ลบรูปเก่าก่อน)` }); continue; }
-
-    await bucket.put(key, stripMetadata(bytes), { httpMetadata: { contentType: type.mime } });
-    await putVariants(bucket, key, opts.thumbs?.[i], opts.mediums?.[i]);
-    try {
-      await db.batch([
+  return ingestImages(bucket, files, {
+    slots: GALLERY_MAX_PER_CATEGORY - (stat?.n ?? 0),
+    fullReason: `หมวดนี้เต็มแล้ว (สูงสุด ${GALLERY_MAX_PER_CATEGORY} รูป — ลบรูปเก่าก่อน)`,
+    batch: batchIdOf(opts.batch),
+    thumbs: opts.thumbs ?? [],
+    mediums: opts.mediums ?? [],
+    firstOrder: (stat?.top ?? 0) + 1, // รูปใหม่ขึ้นบนสุด
+    step: 1,
+    keyFor: (id, ext) => galleryKey(category, id, ext),
+    exists: async (key) => (await db.select({ id: galleryPhotos.id }).from(galleryPhotos).where(eq(galleryPhotos.r2Key, key)).limit(1)).length > 0,
+    save: (key, order) =>
+      db.batch([
         db.insert(galleryPhotos).values({ category, r2Key: key, caption: opts.caption ?? null, sortOrder: order, createdBy: user.id }),
         audit(db, user, 'gallery.add', null, { category, key }),
-      ]);
-    } catch (e) {
-      // คำขอชุดเดิมที่มาพร้อมกันบันทึกคีย์นี้ไปแล้ว → ไฟล์ใน R2 เป็นของแถวนั้น ห้ามลบ
-      if (batchId && (await exists(key))) { added++; continue; }
-      await bucket.delete(imageKeysOf(key)).catch(() => {});
-      throw e;
-    }
-    added++; slots--; order++;
-  }
-  return { added, skipped };
+      ]).then(() => undefined),
+  });
 }
 
 
@@ -181,10 +161,6 @@ export async function deleteGalleryPhoto(db: Db, bucket: R2Bucket, user: Session
     db.delete(galleryPhotos).where(and(eq(galleryPhotos.id, row.id))),
     audit(db, user, 'gallery.delete', row.id, { category: row.category, key: row.r2Key, caption: row.caption, mediaType: row.mediaType, label: galleryCategory[row.category].label }),
   ]);
-  if (row.mediaType === 'video') {
-    await bucket.delete([row.r2Key, posterKeyOf(row.r2Key)]).catch(() => {});
-  } else {
-    await bucket.delete(imageKeysOf(row.r2Key)).catch(() => {});
-  }
+  await deleteKeyFiles(bucket, row.r2Key);
   return { ok: true };
 }

@@ -4,7 +4,7 @@ import Icon from '../../../../components/Icon.astro';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import { getDb, getMedia } from '../../../../server/db.ts';
 import { getHiveDetail } from '../../../../server/hives.ts';
-import { deleteMedia, listMedia, moveHiveMedia, reorderHiveMedia, setVideo, uploadImages } from '../../../../server/media.ts';
+import { deleteMedia, formPhotoParts, listMedia, moveHiveMedia, reorderHiveMedia, setVideo, uploadImages } from '../../../../server/media.ts';
 import PhotoTips from '../../../../components/PhotoTips.astro';
 import VideoUploader from '../../../../components/VideoUploader.astro';
 import { jsonResult, wantsJson } from '../../../../lib/http.ts';
@@ -36,12 +36,10 @@ if (Astro.request.method === 'POST') {
   if (intent === 'upload') {
     // รูปสมุดพกกับรูปสำหรับขายอัปโหลดแยกกัน (ฟอร์มที่ไม่ระบุชนิด = รูปสมุดพก)
     const kind = form.get('kind') === 'sale' ? 'sale' : 'passport';
-    const files = form.getAll('file').filter((f): f is File => f instanceof File && f.size > 0);
+    const { files, thumbs, mediums, batch } = formPhotoParts(form);
     if (files.length === 0) error = 'ยังไม่ได้เลือกไฟล์';
     else {
-      const thumbs = form.getAll('thumb').map((f) => (f instanceof File ? f : new File([], '')));
-      const mediums = form.getAll('medium').map((f) => (f instanceof File ? f : new File([], '')));
-      const r = await uploadImages(db, getMedia(), user, hive, kind, files, String(form.get('batch') ?? ''), thumbs, mediums);
+      const r = await uploadImages(db, getMedia(), user, hive, kind, files, batch, thumbs, mediums);
       const message = uploadSummary(r.added, r.skipped);
       // สคริปต์อัปโหลดต้องรู้ผลจริง (เดิมได้แค่ redirect → นับว่าสำเร็จแม้ข้ามทุกไฟล์)
       if (wantsJson(Astro.request)) return jsonResult({ ok: r.added > 0, message, added: r.added, skipped: r.skipped, redirect: `${backTo}?msg=${encodeURIComponent(message)}` });
