@@ -98,7 +98,7 @@ export async function createOrder(db: Db, user: SessionUser, d: z.output<typeof 
   if (prev) {
     // ส่งฟอร์มเดิมซ้ำ (เช่นครั้งก่อนบันทึกออเดอร์แล้วแต่ขั้น "ชำระแล้ว" ล้ม) → ทำขั้นที่ค้างให้ครบ
     if (d.paidNow && prev.status === 'awaiting_payment') {
-      const r = await applyPaid(db, user, prev.code, { paidOn: d.orderedOn!, payMethod: d.payMethod! });
+      const r = await payOrder(db, user, prev.code, { paidOn: d.orderedOn!, payMethod: d.payMethod! });
       if (!r.ok) return r;
     }
     return { ok: true, code: prev.code };
@@ -159,7 +159,7 @@ export async function createOrder(db: Db, user: SessionUser, d: z.output<typeof 
       throw e;
     }
     if (d.paidNow) {
-      const r = await applyPaid(db, user, code, { paidOn: d.orderedOn!, payMethod: d.payMethod! });
+      const r = await payOrder(db, user, code, { paidOn: d.orderedOn!, payMethod: d.payMethod! });
       if (!r.ok) return r;
     }
     return { ok: true, code };
@@ -184,6 +184,22 @@ async function afterRace(db: Db, code: string, want: OrderStatus): Promise<Resul
   return { ok: false, error: `ไม่ได้บันทึก — ออเดอร์นี้ถูกเปลี่ยนเป็น "${orderStatusLabel[now.status]}" ไปก่อนแล้ว (อาจกดจากอีกเครื่อง)` };
 }
 
+/**
+ * รันชุดคำสั่งการเปลี่ยนสถานะออเดอร์หนึ่งครั้ง (สำเร็จทั้งชุดหรือไม่บันทึกเลย) แล้วแปลผลจุดเดียวกัน:
+ * - กุญแจครั้งเดียวชน = อีกคำขอออกจากสถานะนี้ไปก่อน → ดูว่าได้สถานะที่ต้องการแล้วหรือยัง (afterRace)
+ * - ข้อมูลที่อ่านก่อน batch เปลี่ยนไป (abortIf) → guardError
+ */
+async function transition(db: Db, code: string, want: OrderStatus, stmts: BatchItem<'sqlite'>[], guardError: string = STATUS_RACE): Promise<Result> {
+  try {
+    await run(db, stmts);
+  } catch (e) {
+    if (isOnceConflict(e)) return afterRace(db, code, want);
+    if (isGuardAbort(e)) return { ok: false, error: guardError };
+    throw e;
+  }
+  return { ok: true };
+}
+
 /** คำสั่งตัดสต็อกและขายรังของออเดอร์ (ใช้ตอนชำระแล้ว) */
 async function stockStatements(db: Db, user: SessionUser, o: Order, items: Item[], paidOn: string): Promise<BatchItem<'sqlite'>[]> {
   const out: BatchItem<'sqlite'>[] = [];
@@ -198,7 +214,8 @@ async function stockStatements(db: Db, user: SessionUser, o: Order, items: Item[
     } else if (i.kind === 'hive' && i.hiveId) {
       const hive = (await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId) }))!;
       if (hive.status === 'active') {
-        out.push(...statusStatements(db, user, hive, { status: 'sold', occurredOn: paidOn, soldPrice: i.unitPrice, note: `ขายตามออเดอร์ ${o.code}` } as never, null));
+        // สถานะรังยังต้องเป็นค่าที่อ่านมาตอนนี้ (abortIf ใน statusStatements) — อีกเครื่องเปลี่ยนไปก่อน batch ทั้งชุดย้อนกลับ
+        out.push(...statusStatements(db, user, hive, { status: 'sold', occurredOn: paidOn, soldPrice: i.unitPrice, note: `ขายตามออเดอร์ ${o.code}` }, null));
         // จดว่าออเดอร์นี้ขายรังนี้จริง — ยกเลิกแล้วคืนเฉพาะรังที่ออเดอร์นี้ขาย
         out.push(db.update(orderItems).set({ stockTaken: 1 }).where(eq(orderItems.id, i.id)));
         if (o.customerId) out.push(db.update(hives).set({ customerId: o.customerId }).where(eq(hives.id, hive.id)));
@@ -208,7 +225,8 @@ async function stockStatements(db: Db, user: SessionUser, o: Order, items: Item[
   return out;
 }
 
-async function applyPaid(db: Db, user: SessionUser, code: string, d: z.output<typeof payOrderSchema>): Promise<Result> {
+/** ชำระแล้ว: ตัดสต็อก/ขายรังในออเดอร์ (ทำครั้งเดียวต่อออเดอร์ — กดซ้ำ/กดพร้อมกันไม่ตัดซ้ำ) */
+export async function payOrder(db: Db, user: SessionUser, code: string, d: z.output<typeof payOrderSchema>): Promise<Result> {
   const got = await getOrder(db, code);
   if (!got) return { ok: false, error: 'ไม่พบออเดอร์' };
   const { order: o, items } = got;
@@ -222,24 +240,15 @@ async function applyPaid(db: Db, user: SessionUser, code: string, d: z.output<ty
     const h = await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId), columns: { code: true, status: true } });
     if (h && h.status !== 'active') return { ok: false, error: `รัง ${h.code} สถานะเป็น "${statusLabel[h.status]}" แล้ว — ขายรังนี้ไม่ได้ ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนี้` };
   }
-  try {
-    await run(db, [
-      // กุญแจครั้งเดียว: กดชำระซ้ำ หรือกดชำระกับยกเลิกพร้อมกันจากสองเครื่อง → คำขอหลังทั้ง batch ย้อนกลับ ไม่ตัดสต็อกซ้ำ
-      // (เดิมมีแค่ stock_applied = 0 ในคำสั่งแรก แต่คำสั่งตัดสต็อกที่ตามมายังรันซ้ำ)
-      once(db, onceKey(o)),
-      db.update(orders).set({ status: 'paid', paidOn: d.paidOn, payMethod: d.payMethod, stockApplied: true, ...touch }).where(and(eq(orders.id, o.id), eq(orders.stockApplied, false))),
-      ...(await stockStatements(db, user, o, items, d.paidOn)),
-      audit(db, user, 'order.paid', 'order', o.id, { code, payMethod: d.payMethod }),
-    ]);
-  } catch (e) {
-    if (isOnceConflict(e)) return afterRace(db, code, 'paid');
-    // รังในออเดอร์เปลี่ยนสถานะ (เช่นพนักงานบันทึก "ล่ม") ระหว่างตรวจกับบันทึก → ไม่รับชำระ ไม่ตัดสต็อก
-    if (isGuardAbort(e)) return { ok: false, error: `${STATUS_RACE} — ถ้ารังล่มแล้ว ให้ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนั้น` };
-    throw e;
-  }
-  return { ok: true };
+  return transition(db, code, 'paid', [
+    // กุญแจครั้งเดียว: กดชำระซ้ำ หรือกดชำระกับยกเลิกพร้อมกันจากสองเครื่อง → คำขอหลังทั้ง batch ย้อนกลับ ไม่ตัดสต็อกซ้ำ
+    // (เดิมมีแค่ stock_applied = 0 ในคำสั่งแรก แต่คำสั่งตัดสต็อกที่ตามมายังรันซ้ำ)
+    once(db, onceKey(o)),
+    db.update(orders).set({ status: 'paid', paidOn: d.paidOn, payMethod: d.payMethod, stockApplied: true, ...touch }).where(and(eq(orders.id, o.id), eq(orders.stockApplied, false))),
+    ...(await stockStatements(db, user, o, items, d.paidOn)),
+    audit(db, user, 'order.paid', 'order', o.id, { code, payMethod: d.payMethod }),
+  ], `${STATUS_RACE} — ถ้ารังล่มแล้ว ให้ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนั้น`); // รังในออเดอร์เปลี่ยนสถานะระหว่างตรวจกับบันทึก → ไม่รับชำระ ไม่ตัดสต็อก
 }
-export const payOrder = (db: Db, user: SessionUser, code: string, d: z.output<typeof payOrderSchema>) => applyPaid(db, user, code, d);
 
 export async function fulfillOrder(db: Db, user: SessionUser, code: string, d: z.output<typeof fulfillOrderSchema>): Promise<Result> {
   const got = await getOrder(db, code);
@@ -248,17 +257,11 @@ export async function fulfillOrder(db: Db, user: SessionUser, code: string, d: z
   if (!canMove(got.order.status, 'fulfilled')) return { ok: false, error: 'ต้องบันทึก "ชำระแล้ว" ก่อนส่งของ' };
   const badDate = dateOrderError('fulfilled', d.fulfilledOn, got.order.paidOn);
   if (badDate) return { ok: false, error: badDate };
-  try {
-    await run(db, [
-      once(db, onceKey(got.order)),
-      db.update(orders).set({ status: 'fulfilled', fulfilledOn: d.fulfilledOn, trackingNo: d.trackingNo ?? null, ...touch }).where(eq(orders.id, got.order.id)),
-      audit(db, user, 'order.fulfilled', 'order', got.order.id, { code }),
-    ]);
-  } catch (e) {
-    if (isOnceConflict(e)) return afterRace(db, code, 'fulfilled');
-    throw e;
-  }
-  return { ok: true };
+  return transition(db, code, 'fulfilled', [
+    once(db, onceKey(got.order)),
+    db.update(orders).set({ status: 'fulfilled', fulfilledOn: d.fulfilledOn, trackingNo: d.trackingNo ?? null, ...touch }).where(eq(orders.id, got.order.id)),
+    audit(db, user, 'order.fulfilled', 'order', got.order.id, { code }),
+  ]);
 }
 
 /** ยกเลิก: คืนสต็อก/คืนรัง (ถ้าตัดไปแล้ว) และคืนสถานะตั้งขายของรัง */
@@ -284,7 +287,7 @@ export async function cancelOrder(db: Db, user: SessionUser, code: string, today
       const hive = (await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId) }))!;
       // คืนเฉพาะรังที่ออเดอร์นี้ขายจริง (stock_taken) — เดิมคืนทุกรังที่สถานะ "ขายแล้ว" รวมรังที่ขายด้วยวิธีอื่น
       if (o.stockApplied && i.stockTaken > 0 && hive.status === 'sold') {
-        stmts.push(...statusStatements(db, user, { ...hive, forSale: !!i.prevForSale }, { status: 'active', occurredOn: today, note: `ยกเลิกออเดอร์ ${o.code}` } as never, null));
+        stmts.push(...statusStatements(db, user, { ...hive, forSale: !!i.prevForSale }, { status: 'active', occurredOn: today, note: `ยกเลิกออเดอร์ ${o.code}` }, null));
         stmts.push(db.update(hives).set({ customerId: null }).where(eq(hives.id, hive.id)));
         stmts.push(db.update(orderItems).set({ stockTaken: 0 }).where(eq(orderItems.id, i.id)));
       } else if (hive.status === 'active') {
@@ -293,14 +296,7 @@ export async function cancelOrder(db: Db, user: SessionUser, code: string, today
     }
   }
   stmts.push(audit(db, user, 'order.cancel', 'order', o.id, { code, restocked: o.stockApplied }));
-  try {
-    await run(db, stmts);
-  } catch (e) {
-    if (isOnceConflict(e)) return afterRace(db, code, 'cancelled');
-    if (isGuardAbort(e)) return { ok: false, error: STATUS_RACE };
-    throw e;
-  }
-  return { ok: true };
+  return transition(db, code, 'cancelled', stmts);
 }
 
 /**

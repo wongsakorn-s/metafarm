@@ -281,8 +281,17 @@ export async function deleteEvent(db: Db, user: SessionUser, hive: Hive, eventId
   return { ok: false, error: `การเก็บน้ำหวานนี้อยู่ในล็อต ${lot?.code ?? ''} แล้ว — ลบล็อตนั้นก่อน (ลบได้เมื่อยังไม่บรรจุขวด)` };
 }
 
+/** ข้อมูลที่ใช้เปลี่ยนสถานะรัง — ส่วนที่ระบบเรียกเองด้วย (ตัดสต็อก/ยกเลิกออเดอร์) ใช้ชุดนี้ ไม่ต้องแต่งฟอร์มให้ครบ */
+export type StatusChange = {
+  status: Hive['status'];
+  occurredOn: string;
+  soldPrice?: number | null;
+  collapseReason?: string | null;
+  note?: string | null;
+};
+
 /** คำสั่งเปลี่ยนสถานะ (บันทึกเหตุการณ์ + อัปเดตรัง + audit) — แยกออกมาให้ fillMissing รวมเป็น batch เดียวได้ */
-export function statusStatements(db: Db, user: SessionUser, hive: Hive, d: z.output<typeof statusSchema>, key: string | null): BatchItem<'sqlite'>[] {
+export function statusStatements(db: Db, user: SessionUser, hive: Hive, d: StatusChange, key: string | null): BatchItem<'sqlite'>[] {
   const sold = d.status === 'sold';
   const hiveId = hive.id;
   return [
@@ -531,7 +540,7 @@ export async function fillMissing(db: Db, user: SessionUser, hive: Hive, d: z.ou
   if (statusChange && !statusTargets(user.role, hive.status).includes(d.status as 'active')) return { ok: false, error: STATUS_DENIED };
   const held = statusChange ? holdBlocks(await hiveHold(db, hive.id), { status: d.status! }, canManageFarm(user)) : null;
   if (held) return { ok: false, error: held };
-  const stmts: BatchItem<'sqlite'>[] = statusChange ? statusStatements(db, user, hive, { status: d.status!, occurredOn: todayBangkok() } as z.output<typeof statusSchema>, null) : [];
+  const stmts: BatchItem<'sqlite'>[] = statusChange ? statusStatements(db, user, hive, { status: d.status!, occurredOn: todayBangkok() }, null) : [];
   const status = statusChange ? d.status! : hive.status;
 
   const next = {
