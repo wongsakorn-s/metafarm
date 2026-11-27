@@ -2,7 +2,8 @@
 // หน้าสาธารณะอ่านผ่าน getPublicProducts ใน src/server/public.ts
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { auditLogs, productPhotos, products } from '../db/schema.ts';
-import { detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { batchIdOf, detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { movedOrder, reorderedIds, type PhotoDir } from '../lib/photo-order.ts';
 import { productPhotoKey, productPhotoLimit } from '../lib/product-photos.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
@@ -38,7 +39,7 @@ export async function uploadProductPhotos(
   const max = productPhotoLimit(p.category);
   const skipped: Skipped[] = [];
   let added = 0;
-  const batchId = opts.batch && /^[0-9a-f-]{36}$/.test(opts.batch) ? opts.batch : null;
+  const batchId = batchIdOf(opts.batch);
   const [stat] = await db.select({ n: sql<number>`count(*)`, low: sql<number>`coalesce(min(${productPhotos.sortOrder}), 1)` }).from(productPhotos).where(eq(productPhotos.productId, p.id));
   let slots = max - (stat?.n ?? 0);
   // รูปใหม่ต่อท้ายรายการ (เลขน้อยสุด) — รูปปกไม่เปลี่ยนเมื่อเพิ่มรูป ต้องการเปลี่ยนให้ลากเรียงเอง
@@ -98,25 +99,22 @@ async function applyOrder(db: Db, user: SessionUser, productId: number, rows: Or
 /** ลากวางเรียงรูป: ids = ลำดับใหม่ (บนสุดก่อน) · รูปที่ไม่อยู่ในรายการ (เพิ่งอัปโหลด) ขึ้นบนสุด · id ของสินค้าอื่น/ที่ลบแล้วถูกข้าม */
 export async function reorderProductPhotos(db: Db, user: SessionUser, productId: number, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await photoRows(db, productId);
-  const known = new Set(rows.map((r) => r.id));
-  const wanted = [...new Set(ids)].filter((id) => known.has(id));
-  if (!wanted.length) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
-  const rest = rows.map((r) => r.id).filter((id) => !wanted.includes(id));
-  await applyOrder(db, user, productId, rows, [...rest, ...wanted], 'product.photo.reorder', { count: wanted.length });
+  const next = reorderedIds(rows.map((r) => r.id), ids, true);
+  if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
+  await applyOrder(db, user, productId, rows, next.order, 'product.photo.reorder', { count: next.picked });
   return { ok: true };
 }
 
 /** เลื่อนทีละตำแหน่ง/ไปบนสุด — ใช้เมื่อไม่มี JavaScript */
-export async function moveProductPhoto(db: Db, user: SessionUser, photoId: number, dir: 'up' | 'down' | 'top'): Promise<{ ok: boolean; error?: string }> {
+export async function moveProductPhoto(db: Db, user: SessionUser, photoId: number, dir: PhotoDir): Promise<{ ok: boolean; error?: string }> {
   const row = await db.query.productPhotos.findFirst({ where: eq(productPhotos.id, photoId), columns: { id: true, productId: true } });
   if (!row) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' };
   const rows = await photoRows(db, row.productId);
   const from = rows.findIndex((r) => r.id === photoId);
-  const to = dir === 'top' ? 0 : dir === 'up' ? from - 1 : from + 1;
-  if (to < 0 || to >= rows.length || to === from) return { ok: true };
-  const order = rows.map((r) => r.id);
-  order.splice(to, 0, order.splice(from, 1)[0]!);
-  await applyOrder(db, user, row.productId, rows, order, 'product.photo.move', { id: photoId, dir, from: from + 1, to: to + 1 });
+  if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' }; // ถูกลบระหว่างอ่านสองครั้ง
+  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  if (!m) return { ok: true };
+  await applyOrder(db, user, row.productId, rows, m.order, 'product.photo.move', { id: photoId, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };
 }
 

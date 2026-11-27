@@ -2,6 +2,7 @@ import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { auditLogs, hiveMedia, hives } from '../db/schema.ts';
 import {
+  batchIdOf,
   detectImageType,
   LIMITS,
   MAX_MEDIUM_BYTES,
@@ -17,6 +18,7 @@ import {
   stripMetadata,
   type ImageKind,
 } from '../lib/media.ts';
+import { movedOrder, reorderedIds } from '../lib/photo-order.ts';
 import { posterKeyOf } from '../lib/video.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
@@ -49,7 +51,7 @@ export async function uploadImages(
 ): Promise<{ added: number; skipped: Skipped[] }> {
   const skipped: Skipped[] = [];
   let added = 0;
-  const batchId = batch && /^[0-9a-f-]{36}$/.test(batch) ? batch : null;
+  const batchId = batchIdOf(batch);
 
   const existing = (await listMedia(db, hive.id)).filter((m) => m.kind === kind);
   let slots = remainingSlots(kind, existing.length);
@@ -170,11 +172,9 @@ async function applyOrder(db: Db, user: SessionUser, hive: Hive, rows: { id: num
 /** ลากวางเรียงรูป: ids = ลำดับใหม่ (รูปแรกก่อน) · รูปที่ไม่อยู่ในรายการ (เพิ่งอัปโหลด) ต่อท้าย · id ของรังอื่น/ที่ลบแล้วถูกข้าม */
 export async function reorderHiveMedia(db: Db, user: SessionUser, hive: Hive, kind: ImageKind, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await photoRows(db, hive.id, kind);
-  const known = new Set(rows.map((r) => r.id));
-  const wanted = [...new Set(ids)].filter((id) => known.has(id));
-  if (!wanted.length) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
-  const rest = rows.map((r) => r.id).filter((id) => !wanted.includes(id));
-  await applyOrder(db, user, hive, rows, [...wanted, ...rest], 'media.reorder', { kind, count: wanted.length });
+  const next = reorderedIds(rows.map((r) => r.id), ids, false); // รูปใหม่ (ไม่อยู่ในรายการ) ต่อท้าย
+  if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
+  await applyOrder(db, user, hive, rows, next.order, 'media.reorder', { kind, count: next.picked });
   return { ok: true };
 }
 
@@ -185,10 +185,8 @@ export async function moveHiveMedia(db: Db, user: SessionUser, hive: Hive, media
   const rows = await photoRows(db, hive.id, target.kind);
   const from = rows.findIndex((r) => r.id === mediaId);
   if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ในรังนี้' };
-  const to = dir === 'top' ? 0 : dir === 'up' ? from - 1 : from + 1;
-  if (to < 0 || to >= rows.length || to === from) return { ok: true };
-  const order = rows.map((r) => r.id);
-  order.splice(to, 0, order.splice(from, 1)[0]!);
-  await applyOrder(db, user, hive, rows, order, 'media.move', { kind: target.kind, id: mediaId, dir, from: from + 1, to: to + 1 });
+  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  if (!m) return { ok: true };
+  await applyOrder(db, user, hive, rows, m.order, 'media.move', { kind: target.kind, id: mediaId, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };
 }

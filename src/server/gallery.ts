@@ -2,7 +2,8 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { auditLogs, galleryPhotos } from '../db/schema.ts';
 import { GALLERY_MAX_PER_CATEGORY, galleryCategory, galleryKey, type GalleryCategory } from '../lib/gallery.ts';
-import { detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { batchIdOf, detectImageType, MAX_FILES_PER_REQUEST, MAX_UPLOAD_BYTES, stripMetadata, imageKeysOf } from '../lib/media.ts';
+import { movedOrder, reorderedIds, type PhotoDir } from '../lib/photo-order.ts';
 import { posterKeyOf } from '../lib/video.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
@@ -32,7 +33,7 @@ export async function uploadGalleryPhotos(
 ): Promise<{ added: number; skipped: Skipped[] }> {
   const skipped: Skipped[] = [];
   let added = 0;
-  const batchId = opts.batch && /^[0-9a-f-]{36}$/.test(opts.batch) ? opts.batch : null;
+  const batchId = batchIdOf(opts.batch);
   const [stat] = await db.select({ n: sql<number>`count(*)`, top: sql<number>`coalesce(max(${galleryPhotos.sortOrder}), 0)` }).from(galleryPhotos).where(eq(galleryPhotos.category, category));
   let slots = GALLERY_MAX_PER_CATEGORY - (stat?.n ?? 0);
   let order = (stat?.top ?? 0) + 1;
@@ -110,7 +111,7 @@ export async function attachGalleryVideo(
   return { ok: true };
 }
 
-export type MoveDir = 'up' | 'down' | 'top';
+export type MoveDir = PhotoDir;
 
 type OrderRow = { id: number; sortOrder: number };
 
@@ -130,9 +131,8 @@ async function applyOrder(db: Db, user: SessionUser, category: GalleryCategory, 
   if (target.every((x) => byId.get(x.photoId) === x.n)) return; // ลำดับเดิมอยู่แล้ว (ไม่เขียน/ไม่ลง audit)
   // เขียนเลขของ "ทุกรูป" ในหมวดเสมอ (ไม่ข้ามรูปที่เลขตรงกับที่อ่านไว้): อีกเครื่องอาจเปลี่ยนเลขไปแล้วระหว่างนี้
   // ชุดคำสั่งทำงานเป็นหนึ่งเดียว ผลสุดท้ายจึงเป็นลำดับเต็มของเครื่องที่ทำทีหลัง ไม่มีเลขซ้ำ
-  const changed = target;
   const stmts = [
-    ...changed.map((x) => db.update(galleryPhotos).set({ sortOrder: x.n, updatedAt: now }).where(eq(galleryPhotos.id, x.photoId))),
+    ...target.map((x) => db.update(galleryPhotos).set({ sortOrder: x.n, updatedAt: now }).where(eq(galleryPhotos.id, x.photoId))),
     audit(db, user, action, null, { category, ...(diff as object) }),
   ];
   await db.batch(stmts as unknown as [(typeof stmts)[0], ...(typeof stmts)[number][]]);
@@ -144,11 +144,9 @@ async function applyOrder(db: Db, user: SessionUser, category: GalleryCategory, 
  */
 export async function reorderGalleryPhotos(db: Db, user: SessionUser, category: GalleryCategory, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await categoryRows(db, category);
-  const known = new Set(rows.map((r) => r.id));
-  const wanted = [...new Set(ids)].filter((id) => known.has(id));
-  if (!wanted.length) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
-  const rest = rows.map((r) => r.id).filter((id) => !wanted.includes(id));
-  await applyOrder(db, user, category, rows, [...rest, ...wanted], 'gallery.reorder', { count: wanted.length });
+  const next = reorderedIds(rows.map((r) => r.id), ids, true);
+  if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
+  await applyOrder(db, user, category, rows, next.order, 'gallery.reorder', { count: next.picked });
   return { ok: true };
 }
 
@@ -158,11 +156,10 @@ export async function moveGalleryPhoto(db: Db, user: SessionUser, id: number, di
   if (!row) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' };
   const rows = await categoryRows(db, row.category);
   const from = rows.findIndex((r) => r.id === id);
-  const to = dir === 'top' ? 0 : dir === 'up' ? from - 1 : from + 1;
-  if (to < 0 || to >= rows.length || to === from) return { ok: true }; // อยู่ปลายทางแล้ว (กดซ้ำ/อีกเครื่องเลื่อนไปก่อน)
-  const order = rows.map((r) => r.id);
-  order.splice(to, 0, order.splice(from, 1)[0]!);
-  await applyOrder(db, user, row.category, rows, order, 'gallery.move', { id, dir, from: from + 1, to: to + 1 });
+  if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' }; // ถูกลบระหว่างอ่านสองครั้ง
+  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  if (!m) return { ok: true }; // อยู่ปลายทางแล้ว (กดซ้ำ/อีกเครื่องเลื่อนไปก่อน)
+  await applyOrder(db, user, row.category, rows, m.order, 'gallery.move', { id, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };
 }
 

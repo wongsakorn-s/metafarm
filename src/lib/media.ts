@@ -30,6 +30,9 @@ export interface ImageType {
 }
 
 /** ตรวจชนิดไฟล์จากไบต์แรก ๆ (ไม่เชื่อชื่อไฟล์/Content-Type ที่ผู้ใช้ส่งมา) — ไม่รับ SVG/GIF/HEIC */
+/** รหัสชุดอัปโหลดจากเบราว์เซอร์ (UUID) — ค่าอื่นทิ้งไป ใช้ร่วมกันทุกชุดรูป (รูปรัง/แกลเลอรี/สินค้า) */
+export const batchIdOf = (batch: string | undefined | null): string | null => (batch && /^[0-9a-f-]{36}$/.test(batch) ? batch : null);
+
 export function detectImageType(b: Uint8Array): ImageType | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
   if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return { mime: 'image/png', ext: 'png' };
