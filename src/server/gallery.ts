@@ -8,6 +8,7 @@ import { posterKeyOf } from '../lib/video.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
 import { deleteKeyFiles, ingestImages, type Skipped } from './media.ts';
+import { commitVideoSlot, deleteVideoFiles } from './video.ts';
 
 export type GalleryRow = typeof galleryPhotos.$inferSelect;
 
@@ -67,12 +68,15 @@ export async function attachGalleryVideo(
     .from(galleryPhotos)
     .where(eq(galleryPhotos.category, category));
   if ((stat?.n ?? 0) >= GALLERY_MAX_PER_CATEGORY) {
-    await bucket.delete([key, posterKeyOf(key)]).catch(() => {});
+    await deleteVideoFiles(bucket, [key]);
     return { ok: false, error: `หมวดนี้เต็มแล้ว (สูงสุด ${GALLERY_MAX_PER_CATEGORY} รายการ — ลบรูป/วิดีโอเก่าก่อน)` };
   }
   const order = (stat?.top ?? 0) + 1;
-  try {
-    await db.batch([
+  // วิดีโอแกลเลอรีเพิ่มต่อท้ายได้ ไม่มีไฟล์เดิมให้ลบ — ล้มเหลวเมื่อไหร่ก็ลบไฟล์ใหม่ (commitVideoSlot)
+  await commitVideoSlot(bucket, {
+    old: [],
+    newKey: key,
+    write: () => db.batch([
       db.insert(galleryPhotos).values({
         category,
         mediaType: 'video',
@@ -83,11 +87,8 @@ export async function attachGalleryVideo(
         createdBy: user.id,
       }),
       audit(db, user, 'gallery.video.add', null, { category, key, caption }),
-    ]);
-  } catch (e) {
-    await bucket.delete([key, posterKeyOf(key)]).catch(() => {});
-    throw e;
-  }
+    ]),
+  });
   return { ok: true };
 }
 

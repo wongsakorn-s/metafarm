@@ -23,6 +23,7 @@ import { movedOrder, reorderedIds } from '../lib/photo-order.ts';
 import { posterKeyOf } from '../lib/video.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
+import { commitVideoSlot } from './video.ts';
 
 type Hive = typeof hives.$inferSelect;
 export type MediaRow = typeof hiveMedia.$inferSelect;
@@ -193,9 +194,8 @@ export async function setVideo(db: Db, bucket: R2Bucket, user: SessionUser, hive
     ...(id ? [db.insert(hiveMedia).values({ hiveId: hive.id, kind: 'video' as const, youtubeId: id, sortOrder: 0 })] : []),
     audit(db, user, id ? 'media.video.set' : 'media.video.remove', hive.id, { youtubeId: id }),
   ];
-  await db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-  const stale = old.map((o) => o.key).filter((k): k is string => !!k);
-  if (stale.length) await bucket.delete(stale.flatMap((k) => [k, posterKeyOf(k)])).catch(() => {});
+  // ไม่มีไฟล์ใหม่ (YouTube หรือเอาออก) → ลบไฟล์วิดีโอเดิมใน R2 หลังบันทึกสำเร็จ
+  await commitVideoSlot(bucket, { old: old.map((o) => o.key), newKey: null, write: () => db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]) });
   return { ok: true };
 }
 /** สรุปความพร้อมของรังที่ตั้งขาย (ใช้เตือนในหน้ารัง) */

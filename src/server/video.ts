@@ -74,21 +74,45 @@ export async function receivePoster(bucket: R2Bucket, request: Request, videoKey
 const audit = (db: Db, user: SessionUser, action: string, entity: string, entityId: number | null, diff: unknown) =>
   db.insert(auditLogs).values({ userId: user.id, action, entity, entityId, diff });
 
+/** ไฟล์ของวิดีโอหนึ่งคลิปใน R2: ตัววิดีโอ + ภาพปก (ถ้ามี) */
+export const videoFilesOf = (key: string): string[] => [key, posterKeyOf(key)];
+
+/** ลบไฟล์วิดีโอกับภาพปกของคีย์เหล่านี้ (ข้ามค่าว่าง ลบซ้ำได้ ไม่ทิ้ง error) */
+export async function deleteVideoFiles(bucket: R2Bucket, keys: (string | null | undefined)[]): Promise<void> {
+  const files = [...new Set(keys.filter((k): k is string => !!k).flatMap(videoFilesOf))];
+  if (files.length) await bucket.delete(files).catch(() => {});
+}
+
+/**
+ * เขียนช่องวิดีโอหนึ่งครั้ง (ช่องหนึ่งเก็บไฟล์ได้ไม่เกินหนึ่งคลิป — ใช้ทั้งรัง สินค้า หน้าแรก และแกลเลอรี):
+ * - เขียนฐานข้อมูลล้ม → ลบไฟล์ใหม่ (ถ้ามี) แล้วโยน error ต่อ ไม่ทิ้งไฟล์ค้างใน R2
+ * - สำเร็จ → ลบไฟล์เดิมของช่องที่ไม่ใช่ไฟล์ใหม่ (ไฟล์เดิมยังอยู่จนกว่าการเขียนใหม่จะสำเร็จ)
+ */
+export async function commitVideoSlot(
+  bucket: R2Bucket,
+  slot: { old: (string | null | undefined)[]; newKey: string | null; write: () => Promise<unknown> },
+): Promise<void> {
+  try {
+    await slot.write();
+  } catch (e) {
+    await deleteVideoFiles(bucket, [slot.newKey]);
+    throw e;
+  }
+  await deleteVideoFiles(bucket, slot.old.filter((k) => k !== slot.newKey));
+}
+
 /** ผูกไฟล์ที่อัปโหลดแล้วเป็นวิดีโอของรัง (แทนวิดีโอเดิม — ไฟล์เดิมใน R2 ถูกลบ) */
 export async function attachHiveVideo(db: Db, bucket: R2Bucket, user: SessionUser, hive: Hive, key: string, durationSec: number | null): Promise<void> {
   const old = await db.select({ key: hiveMedia.r2Key }).from(hiveMedia).where(and(eq(hiveMedia.hiveId, hive.id), eq(hiveMedia.kind, 'video')));
-  try {
-    await db.batch([
+  await commitVideoSlot(bucket, {
+    old: old.map((o) => o.key),
+    newKey: key,
+    write: () => db.batch([
       db.delete(hiveMedia).where(and(eq(hiveMedia.hiveId, hive.id), eq(hiveMedia.kind, 'video'))),
       db.insert(hiveMedia).values({ hiveId: hive.id, kind: 'video', r2Key: key, sortOrder: 0 }),
       audit(db, user, 'media.video.upload', 'hive', hive.id, { key, durationSec }),
-    ]);
-  } catch (e) {
-    await bucket.delete(key).catch(() => {});
-    throw e;
-  }
-  const stale = old.map((o) => o.key).filter((k): k is string => !!k && k !== key);
-  if (stale.length) await bucket.delete(stale.flatMap((k) => [k, posterKeyOf(k)])).catch(() => {});
+    ]),
+  });
 }
 
 // ---------- วิดีโอแนะนำฟาร์ม (หน้าแรก) ----------
@@ -122,13 +146,7 @@ export async function setHomeVideo(
     upsert(db, 'home.videoSec', key && 'key' in v && v.durationSec ? String(Math.round(v.durationSec)) : ''),
     audit(db, user, key ? 'settings.homeVideo.upload' : youtube ? 'settings.homeVideo.youtube' : 'settings.homeVideo.remove', 'settings', null, { key: key || null, youtubeId: youtube || null, durationSec: 'key' in v ? (v.durationSec ?? null) : null }),
   ];
-  try {
-    await db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-  } catch (e) {
-    if (key) await bucket.delete(key).catch(() => {});
-    throw e;
-  }
-  if (old && old !== key) await bucket.delete([old, posterKeyOf(old)]).catch(() => {});
+  await commitVideoSlot(bucket, { old: [old], newKey: key || null, write: () => db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]) });
   return { ok: true };
 }
 
@@ -147,21 +165,14 @@ export async function attachProductVideo(
     await bucket.delete([key, posterKeyOf(key)]).catch(() => {});
     return { ok: false, error: 'ไม่พบสินค้านี้' };
   }
-  const old = prod.videoKey;
-  try {
-    await db.batch([
-      db.update(products).set({
-        videoKey: key,
-        videoYoutubeId: null,
-        updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
-      }).where(eq(products.id, productId)),
+  await commitVideoSlot(bucket, {
+    old: [prod.videoKey],
+    newKey: key,
+    write: () => db.batch([
+      db.update(products).set({ videoKey: key, videoYoutubeId: null, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(products.id, productId)),
       audit(db, user, 'product.video.upload', 'product', productId, { key, durationSec }),
-    ]);
-  } catch (e) {
-    await bucket.delete([key, posterKeyOf(key)]).catch(() => {});
-    throw e;
-  }
-  if (old && old !== key) await bucket.delete([old, posterKeyOf(old)]).catch(() => {});
+    ]),
+  });
   return { ok: true };
 }
 
@@ -176,16 +187,14 @@ export async function setProductYoutube(
   if (!prod) return { ok: false, error: 'ไม่พบสินค้านี้' };
   const id = parseYoutubeId(youtubeUrl.trim());
   if (!id) return { ok: false, error: 'ลิงก์ YouTube ไม่ถูกต้อง (วางลิงก์ youtube.com/watch?v=… หรือ youtu.be/…)' };
-  const old = prod.videoKey;
-  await db.batch([
-    db.update(products).set({
-      videoKey: null,
-      videoYoutubeId: id,
-      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
-    }).where(eq(products.id, productId)),
-    audit(db, user, 'product.video.youtube', 'product', productId, { youtubeId: id }),
-  ]);
-  if (old) await bucket.delete([old, posterKeyOf(old)]).catch(() => {});
+  await commitVideoSlot(bucket, {
+    old: [prod.videoKey],
+    newKey: null,
+    write: () => db.batch([
+      db.update(products).set({ videoKey: null, videoYoutubeId: id, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(products.id, productId)),
+      audit(db, user, 'product.video.youtube', 'product', productId, { youtubeId: id }),
+    ]),
+  });
   return { ok: true };
 }
 
@@ -197,15 +206,13 @@ export async function removeProductVideo(
 ): Promise<{ ok: boolean; error?: string }> {
   const prod = await db.query.products.findFirst({ where: eq(products.id, productId) });
   if (!prod) return { ok: false, error: 'ไม่พบสินค้านี้' };
-  const old = prod.videoKey;
-  await db.batch([
-    db.update(products).set({
-      videoKey: null,
-      videoYoutubeId: null,
-      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
-    }).where(eq(products.id, productId)),
-    audit(db, user, 'product.video.remove', 'product', productId, { oldKey: old, oldYoutube: prod.videoYoutubeId }),
-  ]);
-  if (old) await bucket.delete([old, posterKeyOf(old)]).catch(() => {});
+  await commitVideoSlot(bucket, {
+    old: [prod.videoKey],
+    newKey: null,
+    write: () => db.batch([
+      db.update(products).set({ videoKey: null, videoYoutubeId: null, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(products.id, productId)),
+      audit(db, user, 'product.video.remove', 'product', productId, { oldKey: prod.videoKey, oldYoutube: prod.videoYoutubeId }),
+    ]),
+  });
   return { ok: true };
 }
