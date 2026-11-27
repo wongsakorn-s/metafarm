@@ -185,11 +185,10 @@ metafarm/
 │   ├── learn/             # Scientific research summaries
 │   ├── pages/             # Informational pages (species, honey, privacy)
 │   └── training/          # Training course descriptions
-├── design/                # Brand logo files and UI wireframes
+├── design/                # Brand logo source files (brand:build → public/brand)
 ├── design-system/         # Design system tokens and UX standards (MASTER.md)
 ├── docs/                  # Architectural documentation, decisions, and runbooks
 ├── drizzle/               # D1 SQL migration files
-├── mock-data/             # Local test dataset schemas
 ├── private/               # Local-only supplier raw data and Excel imports (gitignored)
 ├── scripts/               # Automation scripts (import, backup, testing, and deployment)
 └── src/                   # Application source code

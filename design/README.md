@@ -8,8 +8,6 @@
 
 * **`logo/`**: ไฟล์ต้นฉบับโลโก้ MetaFarm (SVG และ PNG ความละเอียดสูง)  
   *แปลงเป็นไฟล์เว็บและ Favicon อัตโนมัติด้วยคำสั่ง `bun run brand:build`*
-* **`wireframes/`**: ภาพร่างโครงสร้างหน้าจอ
-* **`colors.md`**: บันทึกชุดสีและคู่สีดั้งเดิม
 
 > [!NOTE]
 > สำหรับ **Design System ฉบับสมบูรณ์ (Master Tokens, Spacing, Icons, กฎ UX/UI)**  
