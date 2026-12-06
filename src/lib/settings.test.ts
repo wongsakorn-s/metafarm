@@ -12,6 +12,7 @@ import {
   telHref,
 } from './settings.ts';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- ผลของ zod safeParse ถูกส่งต่อโดยไม่แตะ
 const parse = <S extends { safeParse: (v: unknown) => any }>(s: S, o: Record<string, string>) => s.safeParse(o);
 
 describe('parseSettingRows', () => {

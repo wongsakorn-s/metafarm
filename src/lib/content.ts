@@ -1,6 +1,7 @@
 // เนื้อหา Markdown ในโฟลเดอร์ /content (แก้ไขได้โดยไม่ต้องแตะโค้ด)
 import type { MarkdownInstance } from 'astro';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- frontmatter ของ Markdown มีรูปแบบต่างกันตามหน้า
 export type Md = MarkdownInstance<Record<string, any>>;
 
 const pages = import.meta.glob('/content/pages/*.md', { eager: true }) as Record<string, Md>;

@@ -75,7 +75,7 @@ const goOnline = async () => {
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
 };
 const badgeBg = () => badge.evaluate((el) => getComputedStyle(el).backgroundColor);
-let pendingBg = '';
+let pendingBg;
 const waitDrained = () => badge.waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
 const record = async (summary, fill, button) => {
   // เปิดกล่องด้วยการแตะแบบคนจริง เฉพาะตอนยังปิด (แตะซ้ำ = ปิด · สั่งเปิดด้วยโค้ดแล้วพิมพ์ทันที WebKit ทิ้งค่าที่พิมพ์)

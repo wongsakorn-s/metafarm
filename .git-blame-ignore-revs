@@ -1,0 +1,2 @@
+# One-off Prettier reformat — hide from git blame (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+d77ed6f5f1c18dec0222e4e0066070e5ef81ecc7

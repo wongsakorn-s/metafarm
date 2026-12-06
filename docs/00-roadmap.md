@@ -329,3 +329,10 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 - รอบแรกเจอ 15 หน้าไม่ผ่าน เรื่องเดียว: `aria-label` ของปุ่มติดต่อรองไม่มีข้อความที่เห็น ("LINE"/"Facebook"/"โทร") — แก้ด้วย `secondaryName()` ใน `contact.ts` · ตอนนี้ผ่านทุกหน้า ทั้งบน D1 ที่มีข้อมูลและ D1 ว่าง
 
 - ต่อยอด: `check:a11y` ตรวจหน้าหลังบ้าน ~23 หน้า (+ รัง/แก้ไข/รูปของรังแรก) โดยล็อกอินเป็นเจ้าของทดสอบ · CI สร้างผู้ใช้ `ci-owner@metafarm.local` ใน D1 ว่างในเครื่อง · พบและแก้ 2 เรื่อง: สี `.date-placeholder` คอนทราสต์ 3.68:1 → ใช้ `--color-muted` เต็ม · ลิงก์ซูมรูปในแกลเลอรีหลังบ้านมีเลขลำดับที่เห็นแต่ไม่อยู่ใน `aria-label`
+
+## ESLint + Prettier (2026-12-06)
+
+- เพิ่ม Prettier (+ astro, tailwind plugin) และ ESLint 9 (typescript-eslint, eslint-plugin-astro + jsx-a11y) · `bun run lint` / `format` / `format:check` · CI job `verify` รัน lint และ format:check ก่อน `astro check`
+- จัดรูปแบบทั้งโปรเจกต์ครั้งเดียวเป็น commit แยก (ไฟล์ src/scripts ~200 ไฟล์ · ไม่เปลี่ยนพฤติกรรม: `astro check`, 467 เทสต์, build, axe ผ่าน และ `check:public --compare` ไม่มีข้อความหาย) แล้วบันทึกไว้ใน `.git-blame-ignore-revs`
+- ESLint พบ 118 รายการ: ส่วนใหญ่เป็นกฎที่ไม่เหมาะกับโค้ดนี้ (ปรับค่า) · แก้จริง: ตัวแปรที่ไม่ได้ใช้ (`isPanning` ใน lightbox), regex escape เกิน, if/else แทน ternary ที่ไม่คืนค่า
+- พบแต่ไม่ได้แก้: `check:browser` รายงาน "รูปเสีย" ในหน้า /gallery (รูปใน `<details>` ที่ปิดอยู่ยังไม่โหลดเพราะ lazy → `complete` แต่ naturalWidth = 0) เกิดตั้งแต่ commit "Gallery: show 6 photos per category" ไม่เกี่ยวกับ lint/format

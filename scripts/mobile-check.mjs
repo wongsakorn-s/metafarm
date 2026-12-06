@@ -138,7 +138,7 @@ async function audit(page, path) {
 
 for (const [name, profile] of PROFILES) {
   console.log(`\n📱 ${name}  (${profile.viewport.width}×${profile.viewport.height}, ×${profile.deviceScaleFactor}, touch)`);
-  const { defaultBrowserType, ...opts } = profile;
+  const { defaultBrowserType: _browserType, ...opts } = profile;
   const ctx = await browser.newContext({ ...opts, locale: 'th-TH' });
   const page = await ctx.newPage();
 
@@ -178,9 +178,11 @@ for (const [name, profile] of PROFILES) {
       .slice(0, Number(process.env.SHOW ?? 6))
       .forEach(([s, pages]) => console.log(`      · ${s}  [${[...pages][0]}${pages.size > 1 ? ` +${pages.size - 1} หน้า` : ''}]`));
   } else ok('ปุ่ม/เมนู/ช่องกรอกทุกอันแตะได้ ≥ 44×44px');
-  agg.tiny.size
-    ? (console.log(`   ⚠️  ลิงก์ในข้อความสูงต่ำกว่า 24px ${agg.tiny.size} จุด`), [...agg.tiny].slice(0, 3).forEach(([s]) => console.log(`      · ${s}`)))
-    : ok('ลิงก์ในข้อความสูง ≥ 24px');
+  if (agg.tiny.size) {
+    console.log(`   ⚠️  ลิงก์ในข้อความสูงต่ำกว่า 24px ${agg.tiny.size} จุด`);
+    [...agg.tiny].slice(0, 3).forEach(([s]) => console.log(`      · ${s}`));
+  } else ok('ลิงก์ในข้อความสูง ≥ 24px');
+
   await ctx.close();
 }
 

@@ -49,7 +49,6 @@ let ty = 0;
 const pointers = new Map<number, { x: number; y: number }>();
 let initialPinchDistance = 0;
 let initialPinchScale = 1.0;
-let isPanning = false;
 let startX = 0,
   startY = 0;
 let lastTapTime = 0,
@@ -255,7 +254,6 @@ function onPointerDown(e: PointerEvent) {
   if (pointers.size === 1) {
     startX = e.clientX;
     startY = e.clientY;
-    isPanning = scale > 1.05;
     isDismissing = false;
 
     // ตรวจสอบ Double Tap
@@ -275,7 +273,6 @@ function onPointerDown(e: PointerEvent) {
     lastTapY = e.clientY;
   } else if (pointers.size === 2) {
     // เริ่ม Pinch
-    isPanning = false;
     isDismissing = false;
     const pts = [...pointers.values()];
     initialPinchDistance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);

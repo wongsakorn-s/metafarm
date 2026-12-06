@@ -27,7 +27,7 @@ const wrangler = (...args) =>
   execFileSync(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 
 const tmp = mkdtempSync(join(tmpdir(), 'mf-media-'));
-let exitCode = 0;
+let exitCode;
 try {
   // 1) รายชื่อรูปทั้งหมดที่ฐานข้อมูลอ้างถึง
   const found = new Set();

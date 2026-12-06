@@ -69,7 +69,7 @@ export function messengerBase(c: Pick<ContactSettings, 'facebookUrl' | 'messenge
   if (parts[0] === 'profile.php') return id(u.searchParams.get('id')) ? `https://m.me/${u.searchParams.get('id')}` : null;
   if (parts[0] === 'people') return id(parts[2]) ? `https://m.me/${parts[2]}` : null;
   const name = parts[0];
-  if (!name || NOT_A_NAME.has(name.toLowerCase()) || !/^[A-Za-z0-9.\-]{2,80}$/.test(name)) return null;
+  if (!name || NOT_A_NAME.has(name.toLowerCase()) || !/^[A-Za-z0-9.-]{2,80}$/.test(name)) return null;
   return `https://m.me/${name}`;
 }
 

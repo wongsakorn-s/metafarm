@@ -24,6 +24,7 @@ const parser = new XMLParser({
   isArray: (name) => ARRAYS.has(name),
 });
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- โครงสร้าง XML ที่ parser คืนมา ไม่มีรูปแบบตายตัว
 type Xml = Record<string, any>;
 
 export class Workbook {
