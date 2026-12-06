@@ -65,6 +65,7 @@ Website + back office for a stingless bee (ชันโรงขนเงิน)
 - SQL gotcha: in single-table drizzle selects a column interpolated as `${hives.id}` renders as bare `"id"`; inside a correlated subquery SQLite binds it to the inner table. Always write the outer table name literally (`m.hive_id = hives.id`); `src/server/sql-correlation.test.ts` enforces it.
 - `getDb()` (`src/server/db.ts`) caches the drizzle instance per `env.DB` binding: `drizzle(db, { schema })` walks the whole schema on every call (~4% of CPU in the 2026-12-06 production profile). Keep it a pure wrapper — no per-request state on the cached object.
 - `astro.config.mjs` sets `vite.optimizeDeps.exclude: ['wrangler']`: `src/server/test-d1.ts` (and scripts) import `wrangler`, and without the exclude the Vite dep optimizer bundles `wrangler`'s CLI and `astro dev` dies on `blake3-wasm` ("Could not resolve './node.js'"). Keep it when upgrading Astro/Vite.
+- `package.json` `overrides` (2026-12-06) force patched `ws`, `fast-uri` and `esbuild` (all dev/build tooling: miniflare, `@astrojs/check`, drizzle-kit's `@esbuild-kit`) so `bun audit` reports 0 vulnerabilities. Re-run `bun audit` after dependency bumps and drop an override once its parents ship the fixed version.
 - Do not run `astro build` / `astro check` while a dev server is running: it invalidates Vite's dep cache and the running server then 500s (e.g. "file does not exist ... deps_ssr/zod.js"). Stop the dev server first, or restart it afterwards (`astro dev --force`).
 
 ## Development
