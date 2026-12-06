@@ -4,8 +4,7 @@ import Icon from '../components/Icon.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import { site } from '../config/site.ts';
 import { GALLERY_CATEGORIES, galleryCategory } from '../lib/gallery.ts';
-import { photoSrcset, thumbUrl } from '../lib/media.ts';
-import { posterKeyOf } from '../lib/video.ts';
+import GalleryTile from '../components/GalleryTile.astro';
 import { getDb } from '../server/db.ts';
 import { getGallery } from '../server/public.ts';
 
@@ -13,7 +12,14 @@ import { getGallery } from '../server/public.ts';
 export const prerender = false;
 
 const photos = await getGallery(getDb());
-const sections = GALLERY_CATEGORIES.map((c) => ({ key: c, ...galleryCategory[c], photos: photos.filter((p) => p.category === c) }));
+// เห็นทันทีหมวดละ 6 รูป (แถวคู่ในทั้ง 2 และ 3 คอลัมน์) ที่เหลืออยู่หลังปุ่ม "ดูรูปเพิ่ม" · เหลือเกินมาแค่ 1–2 รูปก็แสดงให้หมด ไม่ต้องกดเพื่อดูแค่นั้น
+const SHOWN = 6;
+const SLACK = 2;
+const sections = GALLERY_CATEGORIES.map((c) => {
+  const list = photos.filter((p) => p.category === c);
+  return { key: c, ...galleryCategory[c], photos: list, shown: list.length <= SHOWN + SLACK ? list.length : SHOWN };
+});
+const grid = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4';
 // สั้น: เจ้าของอัปโหลดแล้วกด "ดูหน้าแกลเลอรี" ต้องเห็นรูปใหม่ (เดิม 5 นาที เห็นหน้าเก่า)
 Astro.response.headers.set('Cache-Control', 'public, max-age=60');
 ---
@@ -35,31 +41,20 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
       <p class="mt-1 text-muted">{s.hint}</p>
       {/* หมวดที่ยังไม่มีรูป: ข้อความสั้นกล่องเดียว (เดิมกรอบรูปว่าง 3 ช่อง ดูเหมือนเว็บเสีย — รีวิว UX 2026-10-18) */}
       {s.photos.length > 0 ? (
-        <ul class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4" data-zoom-group>
-          {s.photos.map((p, i) => (
-            <li>
-              <figure>
-                {p.mediaType === 'video' ? (
-                  <a href={`/video/${p.key}`} data-zoom data-zoom-video={`/video/${p.key}`} data-caption={p.caption ?? s.label} class="group relative block overflow-hidden rounded-2xl" aria-label={`ดูวิดีโอ: ${p.caption ?? s.label}`}>
-                    <img src={`/video/${posterKeyOf(p.key)}`} width="800" height="600" loading={si === 0 && i < 2 ? 'eager' : 'lazy'} alt={p.caption ?? `${s.label} — ${site.name}`} onerror="this.style.display='none'" class="aspect-[4/3] w-full bg-black object-cover transition-transform duration-(--duration-fast) group-hover:scale-[1.02]" />
-                    <span class="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 transition-colors group-hover:bg-black/35">
-                      <span class="grid size-12 place-items-center rounded-full bg-white/90 text-palm-900 shadow-md backdrop-blur transition-transform group-hover:scale-110">
-                        <Icon name="video" class="ml-0.5 size-6" />
-                      </span>
-                    </span>
-                    <span class="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur">วิดีโอ</span>
-                  </a>
-                ) : (
-                  <a href={`/img/${p.key}`} data-zoom data-caption={p.caption ?? ''} class="block overflow-hidden rounded-2xl" aria-label={`ดูรูปขยาย: ${p.caption ?? s.label}`}>
-                    <img src={thumbUrl(`/img/${p.key}`)} srcset={photoSrcset(`/img/${p.key}`)} sizes="(min-width: 768px) 33vw, 50vw" width="800" height="600"
-                      loading={si === 0 && i < 2 ? 'eager' : 'lazy'} fetchpriority={si === 0 && i === 0 ? 'high' : undefined} alt={p.caption ?? `${s.label} — ${site.name}`} class="aspect-[4/3] w-full bg-palm-50 object-cover transition-transform duration-(--duration-fast) hover:scale-[1.02]" />
-                  </a>
-                )}
-                {p.caption && <figcaption class="mt-1 text-sm text-muted">{p.caption}</figcaption>}
-              </figure>
-            </li>
-          ))}
-        </ul>
+        <div data-zoom-group>
+          <ul class:list={['mt-4', grid]}>
+            {s.photos.slice(0, s.shown).map((p, i) => <GalleryTile photo={p} label={s.label} eager={si === 0 && i < 2} first={si === 0 && i === 0} />)}
+          </ul>
+          {/* รูปที่เหลือซ่อนไว้ในกล่องพับ — เบราว์เซอร์ไม่โหลดรูปในกล่องที่ยังปิด หน้าเลยเบาลง (ไม่ต้องใช้ JS) */}
+          {s.photos.length > s.shown && (
+            <details class="mt-4">
+              <summary class="btn-ghost disclosure min-h-11 w-full justify-center sm:w-auto sm:justify-start">ดูรูปเพิ่มอีก {s.photos.length - s.shown} รูป</summary>
+              <ul class:list={[grid, 'mt-4']}>
+                {s.photos.slice(s.shown).map((p) => <GalleryTile photo={p} label={s.label} />)}
+              </ul>
+            </details>
+          )}
+        </div>
       ) : (
         <p class="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-5 text-muted">
           <Icon name="image" class="size-6 shrink-0 text-palm-700" />ยังไม่มีรูปในหมวดนี้ เรากำลังทยอยเพิ่มรูปจากฟาร์ม
