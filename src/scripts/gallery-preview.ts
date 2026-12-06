@@ -90,6 +90,7 @@ export function initGalleryPreview() {
       // ปรับปรุงตัวบอกจำนวนรูป
       if (counter && thumbs.length > 1) {
         counter.textContent = `${index + 1}/${thumbs.length}`;
+        expandBtn?.setAttribute('aria-label', `${counter.textContent} · ดูขยาย`);
       }
     }
 

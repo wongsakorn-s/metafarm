@@ -5,6 +5,7 @@ import { lineChatUrl, telHref } from '../lib/settings.ts';
 import { actionLabel, contactActions, messengerBase, secondaryName, shortLabel } from '../lib/contact.ts';
 import { ldJson } from '../lib/seo.ts';
 import Icon from '../components/Icon.astro';
+import FooterLink from '../components/FooterLink.astro';
 
 interface Props {
   title: string;
@@ -182,44 +183,29 @@ const nav = [
           {/* มือถือ/แท็บเล็ต: คอลัมน์เดียว (เดิม 2 คอลัมน์ทำให้ "LINE @…" ทับ "Messenger" ที่ 390px) · คอม: รายการแนวตั้ง */}
           <ul class="grid gap-x-4 md:block">
             {line && (
-              <li>
-                <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" href={line} rel="noopener">
-                  <Icon name="line" class="size-4" />
-                  <span class="break-all">LINE {c.lineId}</span>
-                </a>
-              </li>
+              <FooterLink href={line} icon="line" rel="noopener">
+                <span class="break-all">LINE {c.lineId}</span>
+              </FooterLink>
             )}
             {messenger && (
-              <li>
-                <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" href={messenger} rel="noopener">
-                  <Icon name="messenger" class="size-4" />
-                  Facebook
-                </a>
-              </li>
+              <FooterLink href={messenger} icon="messenger" rel="noopener">
+                Facebook
+              </FooterLink>
             )}
             {tel && (
-              <li>
-                <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" href={tel}>
-                  <Icon name="phone" class="size-4" />
-                  โทร {c.phone}
-                </a>
-              </li>
+              <FooterLink href={tel} icon="phone">
+                โทร {c.phone}
+              </FooterLink>
             )}
             {c.facebookUrl && (
-              <li>
-                <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" href={c.facebookUrl} rel="noopener noreferrer">
-                  <Icon name="thumbs" class="size-4" />
-                  เพจ Facebook
-                </a>
-              </li>
+              <FooterLink href={c.facebookUrl} icon="thumbs" rel="noopener noreferrer">
+                เพจ Facebook
+              </FooterLink>
             )}
             {c.mapUrl && (
-              <li>
-                <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" href={c.mapUrl} rel="noopener noreferrer">
-                  <Icon name="map" class="size-4" />
-                  แผนที่ฟาร์ม
-                </a>
-              </li>
+              <FooterLink href={c.mapUrl} icon="map" rel="noopener noreferrer">
+                แผนที่ฟาร์ม
+              </FooterLink>
             )}
           </ul>
         </div>
@@ -317,20 +303,10 @@ const nav = [
   import '../scripts/contact-copy';
   import '../scripts/lightbox';
   import '../scripts/gallery-preview';
-  // ปิดเมนูมือถือเมื่อแตะนอกเมนู หรือกด Esc (เปิด/ปิดด้วยปุ่มได้เองโดยไม่ต้องมีสคริปต์นี้)
-  // ปุ่มลอย "ติดต่อเรา" (คอม): ปิดเมื่อแตะนอกกล่อง หรือกด Esc
-  const pop = document.querySelector<HTMLDetailsElement>('[data-contact-pop]');
-  if (pop) {
-    document.addEventListener('click', (e) => {
-      if (pop.open && !pop.contains(e.target as Node)) pop.open = false;
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && pop.open) {
-        pop.open = false;
-        pop.querySelector('summary')?.focus();
-      }
-    });
-  }
+  import { dismissOnOutsideOrEsc } from '../scripts/dismiss-details';
+  // ปิดเมนูมือถือและปุ่มลอย "ติดต่อเรา" (คอม) เมื่อแตะนอกกล่องหรือกด Esc
+  dismissOnOutsideOrEsc(document.querySelector<HTMLDetailsElement>('[data-contact-pop]'));
+  dismissOnOutsideOrEsc(document.querySelector<HTMLDetailsElement>('[data-site-menu]'));
   // หน้าที่มีปุ่มสั่งซื้อในเนื้อหา (สินค้า/อบรม): ระหว่างที่ปุ่มนั้นอยู่บนจอ ซ่อนแถบติดต่อล่างจอ
   // เดิมเห็นปุ่ม Messenger สีเขียวสองปุ่มพร้อมกัน ข้อความต่างกัน ("สั่งทาง…" กับ "สอบถามทาง…") — ไม่รู้จะกดอันไหน
   const bar = document.querySelector<HTMLElement>('[data-contact-bar]');
@@ -347,18 +323,5 @@ const nav = [
       { threshold: 0.6 },
     );
     inline.forEach((el) => io.observe(el));
-  }
-
-  const menu = document.querySelector<HTMLDetailsElement>('[data-site-menu]');
-  if (menu) {
-    document.addEventListener('click', (e) => {
-      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menu.open) {
-        menu.open = false;
-        menu.querySelector('summary')?.focus();
-      }
-    });
   }
 </script>

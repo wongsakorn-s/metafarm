@@ -3,31 +3,12 @@ import '../styles/global.css';
 import { site } from '../config/site.ts';
 import Icon from '../components/Icon.astro';
 import { canManageFarm, canManageUsers, roleLabel } from '../lib/permissions.ts';
+import { inGroup, mobileTabActive } from '../lib/admin-nav.ts';
+import type { AdminKey, NavGroup } from '../lib/admin-nav.ts';
 
-type Key =
-  | 'dashboard'
-  | 'production'
-  | 'hives'
-  | 'quick'
-  | 'orders'
-  | 'customers'
-  | 'lots'
-  | 'products'
-  | 'reports'
-  | 'more'
-  | 'new'
-  | 'readiness'
-  | 'settings'
-  | 'account'
-  | 'photos'
-  | 'todo'
-  | 'users'
-  | 'gallery'
-  | 'settingsHome'
-  | 'outbox';
 interface Props {
   title: string;
-  active?: Key;
+  active?: AdminKey;
   /** ลิงก์ย้อนกลับ (แสดงบนแถบบนของมือถือ และเหนือหัวข้อบนคอม) */
   back?: { href: string; label: string };
   /** หน้าฟอร์มคอลัมน์เดียว: จัดหัวข้อ + เนื้อหาเป็นคอลัมน์กว้างเท่านี้ไว้กลางจอ (คอม) — ไม่ใส่ = เต็มความกว้าง */
@@ -50,27 +31,7 @@ const tabs = [
   { key: 'more', href: '/admin/more', icon: 'menu', label: 'เมนู' },
 ] as const;
 
-const tabActive = (k: string) => {
-  if (k === 'dashboard') return active === 'dashboard';
-  if (k === 'hives') return active === 'hives' || active === 'new' || active === 'photos' || active === 'todo';
-  if (k === 'quick') return active === 'quick';
-  if (k === 'orders') return active === 'orders' || active === 'customers' || active === 'products' || active === 'reports';
-  if (k === 'lots') return active === 'lots' || active === 'production';
-  if (k === 'more') {
-    return (
-      active === 'more' ||
-      active === 'readiness' ||
-      active === 'outbox' ||
-      active === 'account' ||
-      active === 'users' ||
-      active === 'settings' ||
-      active === 'settingsHome' ||
-      active === 'gallery' ||
-      (owner && (active === 'lots' || active === 'production'))
-    );
-  }
-  return false;
-};
+const tabActive = (k: NavGroup) => mobileTabActive(k, active, owner);
 
 // เมนูข้าง (คอม): เหลือ 6 รายการข้างบน ไม่มีหัวกลุ่ม ลบ sideGroups ทิ้ง ใช้ list เดียว
 const sideItems = [
@@ -86,15 +47,7 @@ const sideItems = [
     : []),
 ] as const;
 
-const isSideActive = (k: string) => {
-  if (k === 'dashboard') return active === 'dashboard';
-  if (k === 'hives') return active === 'hives' || active === 'new' || active === 'photos' || active === 'todo';
-  if (k === 'quick') return active === 'quick';
-  if (k === 'lots') return active === 'lots' || active === 'production';
-  if (k === 'orders') return active === 'orders' || active === 'customers' || active === 'products' || active === 'reports';
-  if (k === 'settings') return active === 'settings' || active === 'settingsHome' || active === 'gallery';
-  return false;
-};
+const isSideActive = (k: NavGroup) => inGroup(k, active);
 ---
 
 <!doctype html>

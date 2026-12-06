@@ -1,0 +1,20 @@
+---
+// ลิงก์ติดต่อใน footer (ไอคอน + ข้อความ) — สไตล์เดียวกันทุกช่องทาง · ดู PublicLayout.astro
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons.ts';
+
+interface Props {
+  href: string;
+  icon: IconName;
+  /** ลิงก์ออกนอกเว็บ: ไม่ส่ง referrer (ลิงก์โทรไม่ต้องใส่) */
+  rel?: string;
+}
+const { href, icon, rel } = Astro.props;
+---
+
+<li>
+  <a class="inline-flex min-h-11 items-center gap-2 text-palm-700 hover:underline md:min-h-9" {href} {rel}>
+    <Icon name={icon} class="size-4" />
+    <slot />
+  </a>
+</li>

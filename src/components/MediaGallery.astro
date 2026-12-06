@@ -30,6 +30,8 @@ interface Props {
 }
 const { photos, video, videoPoster, label, kind, caption, videoTitle, sizes, square = false, eager = false } = Astro.props;
 const totalMedia = photos.length + (video ? 1 : 0);
+// ข้อความที่เห็นบนปุ่ม — aria-label ต้องมีข้อความนี้ (WCAG 2.5.3) · gallery-preview.ts อัปเดตทั้งสองเมื่อเลื่อนรูป
+const counterText = totalMedia > 1 ? `1/${totalMedia}` : photos.length > 0 ? 'ขยาย' : 'วิดีโอ';
 const videoHref = video?.key ? `/video/${video.key}` : `https://www.youtube.com/watch?v=${video?.youtubeId}`;
 ---
 
@@ -72,12 +74,12 @@ const videoHref = video?.key ? `/video/${video.key}` : `https://www.youtube.com/
         data-zoom
         data-gallery-expand
         data-zoom-index="0"
-        aria-label="ดูขยาย"
+        aria-label={`${counterText} · ดูขยาย`}
         class="pointer-events-auto absolute bottom-2 right-2 z-10 flex min-h-11 items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-xs font-medium text-white backdrop-blur transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"
       >
         <Icon name="search" class="size-3.5" data-gallery-icon-search />
         <Icon name="video" class="hidden size-3.5" data-gallery-icon-video />
-        <span data-gallery-counter>{totalMedia > 1 ? `1/${totalMedia}` : photos.length > 0 ? 'ขยาย' : 'วิดีโอ'}</span>
+        <span data-gallery-counter>{counterText}</span>
       </button>
     </div>
 
