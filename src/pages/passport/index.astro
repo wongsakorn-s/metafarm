@@ -61,8 +61,8 @@ Astro.response.headers.set('Cache-Control', 'no-cache');
       <p class="mt-4 text-center"><a class="underline" href="/passport">← กลับไปค้นหาด้วยรหัสรัง</a></p>
       {categoryHives.length > 0 ? (
         <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
-          {categoryHives.map((h) => (
-            <li><HiveTile code={h.code} photoKey={h.key} badge={statusBadge[h.status as keyof typeof statusBadge]} /></li>
+          {categoryHives.map((h, i) => (
+            <li><HiveTile code={h.code} photoKey={h.key} badge={statusBadge[h.status as keyof typeof statusBadge]} eager={i < 2} /></li>
           ))}
         </ul>
       ) : (
@@ -76,8 +76,8 @@ Astro.response.headers.set('Cache-Control', 'no-cache');
       <h2 id="examples" class="text-center text-xl font-bold text-palm-700">ยังไม่มีรหัส? ลองดูรังในฟาร์ม</h2>
       <p class="mt-1 text-center text-muted">กดที่รูปเพื่อเปิดสมุดพกของรังนั้น</p>
       <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
-        {photoHives.map((h) => (
-          <li><HiveTile code={h.code} photoKey={h.key} hint /></li>
+        {photoHives.map((h, i) => (
+          <li><HiveTile code={h.code} photoKey={h.key} hint eager={!view && i < 2} /></li>
         ))}
       </ul>
     </section>

@@ -12,6 +12,9 @@ type Hive = { id: number; code: string };
 
 export type Received = { ok: true; key: string; bytes: number; durationSec: number | null } | { ok: false; status: number; error: string };
 
+/** ภาพปกของวิดีโอ (ไฟล์ .jpg ข้าง ๆ) มีจริงใน R2 หรือไม่ — ภาพปกเป็นของเสริม วิดีโอเก่าอาจไม่มี */
+export const posterExists = async (bucket: R2Bucket, videoKey: string) => (await bucket.head(posterKeyOf(videoKey))) !== null;
+
 /** อ่านช่วงไบต์จาก R2 (ไม่เกินท้ายไฟล์) */
 const r2Reader = (bucket: R2Bucket, key: string, size: number): Reader => async (offset, length) => {
   const len = Math.min(length, size - offset);

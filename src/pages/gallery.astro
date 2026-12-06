@@ -52,7 +52,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
                 ) : (
                   <a href={`/img/${p.key}`} data-zoom data-caption={p.caption ?? ''} class="block overflow-hidden rounded-2xl" aria-label={`ดูรูปขยาย: ${p.caption ?? s.label}`}>
                     <img src={thumbUrl(`/img/${p.key}`)} srcset={photoSrcset(`/img/${p.key}`)} sizes="(min-width: 768px) 33vw, 50vw" width="800" height="600"
-                      loading={si === 0 && i < 2 ? 'eager' : 'lazy'} alt={p.caption ?? `${s.label} — ${site.name}`} class="aspect-[4/3] w-full bg-palm-50 object-cover transition-transform duration-(--duration-fast) hover:scale-[1.02]" />
+                      loading={si === 0 && i < 2 ? 'eager' : 'lazy'} fetchpriority={si === 0 && i === 0 ? 'high' : undefined} alt={p.caption ?? `${s.label} — ${site.name}`} class="aspect-[4/3] w-full bg-palm-50 object-cover transition-transform duration-(--duration-fast) hover:scale-[1.02]" />
                   </a>
                 )}
                 {p.caption && <figcaption class="mt-1 text-sm text-muted">{p.caption}</figcaption>}

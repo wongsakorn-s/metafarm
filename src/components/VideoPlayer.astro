@@ -6,7 +6,8 @@ import { posterKeyOf } from '../lib/video.ts';
 /** ambient = เล่นเองแบบไม่มีเสียง วนซ้ำ ไม่มีแถบควบคุม มีปุ่มเปิด/ปิดเสียงปุ่มเดียว (ใช้กับวิดีโอแนะนำหน้าแรก; YouTube ใช้แบบปกติ) */
 interface Props { video: PublicVideo; title: string; class?: string; ambient?: boolean; fill?: boolean; poster?: string }
 const { video, title, class: cls = '', ambient = false, fill = false, poster } = Astro.props;
-const resolvedPoster = poster || (video.key ? `/video/${posterKeyOf(video.key)}` : undefined);
+// poster === '' = หน้าเรียกรู้แล้วว่าไม่มีภาพปก → ไม่ขอไฟล์ที่ไม่มี (ไม่งั้นเกิด 404 ใน console)
+const resolvedPoster = poster === '' ? undefined : poster || (video.key ? `/video/${posterKeyOf(video.key)}` : undefined);
 ---
 
 {video.key && ambient ? (

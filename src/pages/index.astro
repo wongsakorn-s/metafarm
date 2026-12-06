@@ -6,7 +6,8 @@ import Icon from '../components/Icon.astro';
 import VideoPlayer from '../components/VideoPlayer.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import { businessLd } from '../lib/seo.ts';
-import { getDb } from '../server/db.ts';
+import { getDb, getMedia } from '../server/db.ts';
+import { posterExists } from '../server/video.ts';
 import { getFarmStats, getHeroPhoto, getPublicProducts, getSaleHives } from '../server/public.ts';
 import ProductCard from '../components/ProductCard.astro';
 import { priceRange, SHIPPING_NOTE } from '../lib/products.ts';
@@ -26,6 +27,7 @@ const hivesHref = saleHives.length === 1 ? `/products/hives/${saleHives[0]!.code
 Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 
 const homeVideo = Astro.locals.settings!.homeVideo;
+const homePoster = homeVideo?.key && !(await posterExists(getMedia(), homeVideo.key)) ? '' : undefined;
 const homeSecs = homeVideo?.seconds;
 const homeSec = homeSecs ? (homeSecs < 60 ? `${homeSecs} วินาที` : `${Math.round(homeSecs / 60)} นาที`) : '';
 ---
@@ -104,7 +106,7 @@ const homeSec = homeSecs ? (homeSecs < 60 ? `${homeSecs} วินาที` : `
     {homeVideo && (
       <div class="order-2 flex flex-col">
         <h3 class="mb-2 flex items-center gap-2 text-lg font-semibold"><Icon name="video" class="size-5 text-palm-700" />ชมวิดีโอแนะนำฟาร์ม{homeSec && <span class="text-sm font-normal text-muted">({homeSec})</span>}</h3>
-        <div class="relative lg:min-h-0 lg:flex-1"><VideoPlayer video={homeVideo} title="วิดีโอแนะนำฟาร์ม" ambient fill /></div>
+        <div class="relative lg:min-h-0 lg:flex-1"><VideoPlayer video={homeVideo} title="วิดีโอแนะนำฟาร์ม" poster={homePoster} ambient fill /></div>
       </div>
     )}
   </section>

@@ -12,13 +12,15 @@ interface Props {
   badge?: readonly [string, string];
   /** แสดงไอคอนสมุดพก + คำว่า "ดูสมุดพก" (บนมือถือแสดงเฉพาะไอคอน) แทนป้ายสถานะ */
   hint?: boolean;
+  /** รูปที่อยู่บนสุดของหน้า (มักเป็นรูป LCP): โหลดทันทีและให้ความสำคัญสูง */
+  eager?: boolean;
 }
-const { code, photoKey, badge, hint = false } = Astro.props;
+const { code, photoKey, badge, hint = false, eager = false } = Astro.props;
 ---
 
 <a href={`/passport/${code}`} class="group block overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
   {photoKey ? (
-    <img src={thumbUrl(`/img/${photoKey}`)} srcset={photoSrcset(`/img/${photoKey}`)} sizes="(min-width: 768px) 220px, 50vw" width="480" height="360" alt={`รังชันโรงขนเงิน ${code}`} loading="lazy" decoding="async"
+    <img src={thumbUrl(`/img/${photoKey}`)} srcset={photoSrcset(`/img/${photoKey}`)} sizes="(min-width: 768px) 220px, 50vw" width="480" height="360" alt={`รังชันโรงขนเงิน ${code}`} loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async"
       class="aspect-[4/3] w-full bg-palm-50 object-cover transition-transform duration-(--duration-base) group-hover:scale-105" />
   ) : (
     <img src={placeholder.hive} alt="" width="480" height="360" loading="lazy" class="aspect-[4/3] w-full bg-palm-50 object-cover" />
