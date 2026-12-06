@@ -133,7 +133,8 @@ The system delivers a dual-purpose platform:
 
 ```sh
 bun run check              # Run Astro and TypeScript static type checks
-bun run test               # Execute complete Vitest suite (406 tests)
+bun run test               # Vitest: server/lib tests + component tests (Astro Container)
+bun run test:components    # component tests only (src/components/*.test.ts)
 bun run build              # Produce production build assets
 bun run preview            # Preview production build locally
 ```

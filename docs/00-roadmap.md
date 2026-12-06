@@ -348,3 +348,8 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 - `AdminLayout.astro`: logic active-tab 2 ชุดที่ซ้ำกัน → ตารางเดียว `src/lib/admin-nav.ts` (+ `admin-nav.test.ts` กันลืมใส่หน้าใหม่) · `PublicLayout.astro`: ลิงก์ footer ซ้ำ 5 ครั้ง → `FooterLink.astro` · handler ปิดเมนู/ปุ่มติดต่อซ้ำ 2 ชุด → `dismissOnOutsideOrEsc` (`src/scripts/dismiss-details.ts`)
 - ตรวจว่าไม่เปลี่ยนพฤติกรรม: HTML ของเมนูหลังบ้าน (ไฮไลต์) ของ 20 หน้าเหมือนเดิมทุกไบต์ · footer/header ต่างแค่ช่องว่างรอบข้อความ · `check:public --compare` ไม่มีข้อความหาย · ทดสอบปิดเมนูมือถือ/ปุ่มติดต่อ (แตะนอก, Esc + โฟกัส) · check:browser ผ่าน
 - ระหว่างตรวจ axe บนข้อมูลจริงเจอปุ่ม "ดูขยาย" ของแกลเลอรีรูป (`MediaGallery`) ที่ `aria-label` ไม่มีข้อความที่เห็น ("1/6", "ขยาย") → แก้เป็น "1/6 · ดูขยาย" และอัปเดตตามรูปที่เลือก
+
+## ทดสอบคอมโพเนนต์ (2026-12-07)
+
+- เทสต์ `.astro` ด้วย Astro Container API: `src/components/ContactButtons.test.ts` เรนเดอร์ `ContactButtons`, `FooterLink`, `MediaGallery` เป็น HTML แล้วตรวจด้วย `linkedom` (aria-label ของปุ่มรองต้องขึ้นต้นด้วยข้อความที่เห็น, ช่องทางว่างไม่แสดง, `data-copy` ของ Messenger, ตัวนับ "1/N" ของแกลเลอรี, slot `empty`)
+- ใช้ `vitest.components.config.ts` (`getViteConfig`) แยกจาก `vitest.config.ts` เพื่อไม่กระทบเทสต์เซิร์ฟเวอร์ที่ใช้ miniflare · `bun run test` รันทั้งสองชุด (`test:components` รันเฉพาะคอมโพเนนต์) · CI ใช้ `bun run test` อยู่แล้ว
