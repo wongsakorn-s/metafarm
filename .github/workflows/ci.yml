@@ -49,6 +49,9 @@ jobs:
       - name: Apply migrations to the local (empty) D1
         run: bun run db:migrate:local
       # เจ้าของทดสอบในฐานข้อมูลในเครื่องที่ว่างนี้เท่านั้น (ไม่ใช่ secret · ใช้โดเมน @metafarm.local ตามกฎของโปรเจกต์)
+      # รังตัวอย่าง 2 รัง (Z901 เปิดขาย · Z902 รังแยก) เพื่อให้ axe ตรวจหน้ารายละเอียด/แก้ไข/รูปของรังและสมุดพก (ข้อมูลสมมติ ใน D1 ในเครื่องเท่านั้น)
+      - name: Seed sample hives into the local D1
+        run: bunx wrangler d1 execute metafarm-db --local --file scripts/ci-seed.sql
       - name: Create a throwaway local owner
         run: bun run user:create -- --email ci-owner@metafarm.local
         env:

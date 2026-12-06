@@ -74,7 +74,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   // หน้าสาธารณะก่อน (ยังไม่ล็อกอิน เพราะ /admin/login จะเด้งออกถ้าล็อกอินแล้ว)
   const pub = await browser.newContext({ viewport, reducedMotion: 'reduce' });
   const pubPage = await pub.newPage();
-  for (const path of PAGES) await audit(pubPage, `${vpName}/public`, path);
+  const publicList = [...PAGES];
+  // หน้ารายละเอียดที่มีข้อมูลจริง (ถ้ามี): สมุดพกรังแรก และรังที่เปิดขายรังแรก — CI ใส่รังตัวอย่างไว้ให้ (scripts/ci-seed.sql)
+  for (const [list, prefix] of [
+    ['/passport?view=all', '/passport/'],
+    ['/products/hives', '/products/hives/'],
+  ]) {
+    await pubPage.goto(BASE + list, { waitUntil: 'networkidle' });
+    const href = await pubPage.evaluate((p) => document.querySelector(`a[href^="${p}"]`)?.getAttribute('href'), prefix);
+    if (href) publicList.push(href);
+  }
+  for (const path of publicList) await audit(pubPage, `${vpName}/public`, path);
   await pub.close();
   // แต่ละบทบาทใช้หน้าต่างใหม่ของตัวเอง (ไม่ปนเซสชัน)
   for (const { role, pages, creds } of ROLES) {
@@ -96,10 +106,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       continue;
     }
     const list = [...pages];
-    // รังแรกในรายการ: ตรวจหน้ารายละเอียด/แก้ไข/รูปด้วย (ถ้าฐานข้อมูลมีรัง)
+    // รัง 2 รังแรกในรายการ (CI ใส่ไว้ให้: Z901 เปิดขาย · Z902 รังแยก): ตรวจหน้ารายละเอียด/แก้ไข/รูปด้วย ถ้าฐานข้อมูลมีรัง
     await page.goto(BASE + '/admin/hives', { waitUntil: 'networkidle' });
-    const hive = await page.evaluate(() => document.querySelector('a[href^="/admin/hives/"]:not([href*="new"]):not([href*="?"])')?.getAttribute('href'));
-    if (hive) list.push(hive, `${hive}/edit`, `${hive}/media`);
+    const hives = await page.evaluate(() =>
+      [...new Set([...document.querySelectorAll('a[href^="/admin/hives/"]:not([href*="new"]):not([href*="?"])')].map((a) => a.getAttribute('href')))].slice(
+        0,
+        2,
+      ),
+    );
+    for (const hive of hives) list.push(hive, `${hive}/edit`, `${hive}/media`);
     for (const path of list) await audit(page, `${vpName}/${role}`, path);
     await ctx.close();
   }
