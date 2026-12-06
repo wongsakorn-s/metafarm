@@ -107,7 +107,8 @@
     text-overflow: ellipsis;
     top: 50%;
     transform: translateY(-50%);
-    color: color-mix(in srgb, var(--color-muted) 80%, transparent);
+    /* สี muted เต็ม (คอนทราสต์ ≥ 4.5:1) — เดิมผสมโปร่งใส 80% ได้ 3.68:1 ไม่ผ่าน WCAG AA (axe พบ 2026-12-06) */
+    color: var(--color-muted);
     pointer-events: none;
   }
   /* select: หน้าตาเหมือนช่องกรอกอื่นทุกเครื่อง (Safari/WebKit ใช้กล่องเทาของระบบ) + ลูกศรของเรา */

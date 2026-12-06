@@ -30,7 +30,7 @@ jobs:
       - name: Build
         run: bun run build
 
-  # Accessibility (WCAG 2.2 AA) — axe-core กับหน้าสาธารณะบนมือถือ/คอม · ใช้ D1 ในเครื่อง (ว่าง) ไม่แตะ Cloudflare และไม่ใช้ secret
+  # Accessibility (WCAG 2.2 AA) — axe-core กับหน้าสาธารณะและหน้าหลังบ้าน (ล็อกอินเป็นเจ้าของทดสอบ) บนมือถือ/คอม · ใช้ D1 ในเครื่อง (ว่าง) ไม่แตะ Cloudflare และไม่ใช้ secret
   # ล้มเมื่อพบปัญหา serious/critical · รันในเครื่องได้ด้วย: bun run build && bunx astro preview --port 4500 แล้ว bun run check:a11y
   a11y:
     runs-on: ubuntu-latest
@@ -44,6 +44,11 @@ jobs:
       - run: bun run build
       - name: Apply migrations to the local (empty) D1
         run: bun run db:migrate:local
+      # เจ้าของทดสอบในฐานข้อมูลในเครื่องที่ว่างนี้เท่านั้น (ไม่ใช่ secret · ใช้โดเมน @metafarm.local ตามกฎของโปรเจกต์)
+      - name: Create a throwaway local owner
+        run: bun run user:create -- --email ci-owner@metafarm.local
+        env:
+          METAFARM_PASSWORD: ci-Test-Pass-9xQ2mK
       - name: Start preview
         run: |
           bunx astro preview --port 4500 > preview.log 2>&1 &
@@ -54,6 +59,8 @@ jobs:
         env:
           BASE_URL: http://localhost:4500
           BROWSER: chrome
+          ADMIN_EMAIL: ci-owner@metafarm.local
+          ADMIN_PASSWORD: ci-Test-Pass-9xQ2mK
       - name: Preview log
         if: failure()
         run: cat preview.log
