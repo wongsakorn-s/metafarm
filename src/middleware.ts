@@ -12,7 +12,15 @@ const PUBLIC_ADMIN_PATHS = new Set(['/admin/login', '/api/admin/login']);
  * ตัดการเชื่อมต่อเป็นช่วง ๆ → 500 แทน 403 (check:staff เจอ 2026-10-10) · บน Cloudflare จริงไม่เสียหายอะไร
  */
 async function deny(request: Request, res: Response): Promise<Response> {
-  await request.arrayBuffer().catch(() => {});
+  // อ่านทีละชิ้นแล้วทิ้ง — ห้าม arrayBuffer(): PUT วิดีโอได้ถึง 90 MB แต่ Worker มีหน่วยความจำ 128 MB
+  const reader = request.body?.getReader();
+  if (reader) {
+    try {
+      while (!(await reader.read()).done);
+    } catch {
+      /* การเชื่อมต่อหลุดกลางทาง — ไม่เป็นไร */
+    }
+  }
   return res;
 }
 

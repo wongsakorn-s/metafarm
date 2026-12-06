@@ -22,7 +22,8 @@ export interface SessionUser {
 const isoIn = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 // hash ปลอมไว้เทียบเมื่อไม่พบผู้ใช้ เพื่อให้เวลาตอบใกล้เคียงกัน (กันการเดาว่ามีอีเมลนี้หรือไม่)
-let dummyHash: Promise<string> | undefined;
+// เก็บเป็นสตริง ไม่เก็บ Promise: Promise ที่เริ่มในคำขอหนึ่งแล้วให้อีกคำขอรอ ทำให้ Workers แจ้ง "I/O on behalf of a different request" ได้
+let dummyHash: string | undefined;
 
 export type LoginResult = { ok: true; user: SessionUser; token: string } | { ok: false; reason: 'invalid' | 'locked' };
 
@@ -44,8 +45,9 @@ export async function login(db: Db, emailRaw: string, password: string, ip: stri
   }
 
   const user = await db.query.users.findFirst({ where: eq(users.email, email) });
-  dummyHash ??= hashPassword('dummy-password-for-timing');
-  const ok = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
+  // สองคำขอแรกที่มาพร้อมกันอาจคำนวณซ้ำกัน ไม่เสียหาย (ผลเหมือนกันในแง่เวลา)
+  dummyHash ??= await hashPassword('dummy-password-for-timing');
+  const ok = await verifyPassword(password, user?.passwordHash ?? dummyHash);
   if (!user || !user.active || !ok) {
     // ผิด: ครั้งนี้จดไว้แล้ว · บัญชีนี้เพิ่งถูกล็อกจากการเดารหัสหลาย IP → จดไว้ให้เจ้าของเห็น (เฉพาะบัญชีที่มีจริง ครั้งที่ถึงขีดพอดี)
     if (user && n.email + 1 === LIMITS.email) await db.insert(auditLogs).values({ userId: null, action: 'login.locked', entity: 'user', entityId: user.id });
