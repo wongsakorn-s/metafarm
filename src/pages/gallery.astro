@@ -12,12 +12,16 @@ import { getGallery } from '../server/public.ts';
 export const prerender = false;
 
 const photos = await getGallery(getDb());
-// เห็นทันทีหมวดละ 6 รูป (แถวคู่ในทั้ง 2 และ 3 คอลัมน์) ที่เหลืออยู่หลังปุ่ม "ดูรูปเพิ่ม" · เหลือเกินมาแค่ 1–2 รูปก็แสดงให้หมด ไม่ต้องกดเพื่อดูแค่นั้น
-const SHOWN = 6;
-const SLACK = 2;
-const sections = GALLERY_CATEGORIES.map((c) => {
+// เห็นทันที: หมวดแรก 6 รูป (แถวคู่ในทั้ง 2 และ 3 คอลัมน์), หมวดอื่น 3 รูป — ที่เหลืออยู่หลังปุ่ม "ดูรูปเพิ่ม"
+// (หน้าเคยโหลด 43 รูปพร้อมกัน; ยิ่งน้อยยิ่ง LCP เร็ว) · เหลือเกินมาแค่ 1–2 รูป (หมวดแรก) หรือ 1 รูป (หมวดอื่น) ก็แสดงให้หมด ไม่ต้องกดเพื่อดูแค่นั้น
+const SHOWN_FIRST = 6;
+const SLACK_FIRST = 2;
+const SHOWN_REST = 3;
+const SLACK_REST = 1;
+const sections = GALLERY_CATEGORIES.map((c, i) => {
   const list = photos.filter((p) => p.category === c);
-  return { key: c, ...galleryCategory[c], photos: list, shown: list.length <= SHOWN + SLACK ? list.length : SHOWN };
+  const [shown, slack] = i === 0 ? [SHOWN_FIRST, SLACK_FIRST] : [SHOWN_REST, SLACK_REST];
+  return { key: c, ...galleryCategory[c], photos: list, shown: list.length <= shown + slack ? list.length : shown };
 });
 const grid = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4';
 // สั้น: เจ้าของอัปโหลดแล้วกด "ดูหน้าแกลเลอรี" ต้องเห็นรูปใหม่ (เดิม 5 นาที เห็นหน้าเก่า)
