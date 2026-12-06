@@ -9,7 +9,8 @@
 		"binding": "ASSETS"
 	},
 	"observability": {
-		"enabled": true
+		"enabled": true,
+		"traces": { "enabled": true, "head_sampling_rate": 0.1 }
 	},
 	// D1 จริงบน Cloudflare (region APAC) — ในเครื่องยังใช้ .wrangler/state เหมือนเดิม (--local)
 	"d1_databases": [
