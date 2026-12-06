@@ -168,7 +168,7 @@ bun run check:lighthouse
 bun run lint
 bun run format:check   # bun run format to fix
 
-# axe-core (WCAG 2.2 AA) on public + admin pages (admin needs private/dev-owner.txt or ADMIN_EMAIL/ADMIN_PASSWORD), mobile + desktop; needs a build served on :4500
+# axe-core (WCAG 2.2 AA) on public + admin pages (admin needs private/dev-owner.txt or ADMIN_EMAIL/ADMIN_PASSWORD; staff view needs private/dev-staff.txt or STAFF_EMAIL/STAFF_PASSWORD), mobile + desktop; needs a build served on :4500
 # (bun run build && bunx astro preview --port 4500). Runs in CI as the `a11y` job.
 BASE_URL=http://localhost:4500 bun run check:a11y
 ```
