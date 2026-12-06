@@ -163,6 +163,10 @@ bun run check:offline
 
 # Audit mobile Lighthouse performance and accessibility scores
 bun run check:lighthouse
+
+# axe-core (WCAG 2.2 AA) on public pages, mobile + desktop; needs a build served on :4500
+# (bun run build && bunx astro preview --port 4500). Runs in CI as the `a11y` job.
+BASE_URL=http://localhost:4500 bun run check:a11y
 ```
 
 ### Data and Operations

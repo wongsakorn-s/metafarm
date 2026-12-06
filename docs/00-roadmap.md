@@ -322,3 +322,8 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 ## ตั้งค่า git (2026-11-28)
 
 - `.gitignore`: เพิ่ม `.claude/` และ `skills-lock.json` (สถานะเครื่องของผู้ใช้ ไม่ควรเข้า repo) · ไฟล์ README.md กับ design/README.md ที่แก้ค้างไว้ยังไม่ได้ commit (รอให้เจ้าของยืนยันว่าจะเก็บหรือทิ้ง)
+
+## axe ใน CI (2026-12-06)
+
+- เพิ่ม `bun run check:a11y` (axe-core, WCAG 2.2 AA, 13 หน้า × มือถือ/คอม) และ job `a11y` ใน `.github/workflows/ci.yml` (build → migrate D1 ว่างในเครื่อง → preview → axe; ไม่ใช้ secret)
+- รอบแรกเจอ 15 หน้าไม่ผ่าน เรื่องเดียว: `aria-label` ของปุ่มติดต่อรองไม่มีข้อความที่เห็น ("LINE"/"Facebook"/"โทร") — แก้ด้วย `secondaryName()` ใน `contact.ts` · ตอนนี้ผ่านทุกหน้า ทั้งบน D1 ที่มีข้อมูลและ D1 ว่าง

@@ -27,6 +27,7 @@
         "check:leaks": "node scripts/check-leaks.mjs",
         "products:seed:local": "node --no-warnings scripts/seed-products.ts",
         "check:lighthouse": "node scripts/lighthouse.mjs",
+        "check:a11y": "node scripts/axe-check.mjs",
         "predeploy": "node --no-warnings scripts/predeploy-check.mjs",
         "db:migrate:remote": "wrangler d1 migrations apply metafarm-db --remote",
         "media:upload:remote": "node scripts/upload-media-remote.mjs",
@@ -62,6 +63,7 @@
     },
     "devDependencies": {
         "@astrojs/check": "^0.9.12",
+        "@axe-core/playwright": "^4.14.1",
         "@types/node": "^24.19.4",
         "drizzle-kit": "^0.31.11",
         "fast-xml-parser": "^5.12.1",

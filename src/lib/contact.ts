@@ -17,6 +17,8 @@ const LABELS: Record<Intent, Record<Channel, string>> = {
 export const actionLabel = (ch: Channel, intent: Intent = 'ask') => LABELS[intent][ch];
 /** ป้ายสั้นสำหรับปุ่มรอง */
 export const shortLabel: Record<Channel, string> = { line: 'LINE', messenger: 'Facebook', phone: 'โทร' };
+/** ชื่อเต็มของปุ่มรอง (aria-label) — ต้องขึ้นต้นด้วยคำที่เห็นบนปุ่ม (WCAG 2.5.3 label in name) เพื่อให้คนสั่งด้วยเสียงพูดว่า "กด LINE" ได้ */
+export const secondaryName = (ch: Channel, intent: Intent = 'ask') => `${shortLabel[ch]} · ${actionLabel(ch, intent)}`;
 
 // path ของ facebook.com ที่ไม่ใช่ชื่อเพจ/โปรไฟล์ (แปลงเป็น m.me ไม่ได้)
 const NOT_A_NAME = new Set(['profile.php', 'people', 'pages', 'pg', 'groups', 'share', 'sharer', 'sharer.php', 'events', 'watch', 'marketplace', 'messages', 'login', 'home.php', 'permalink.php', 'story.php', 'photo', 'photo.php', 'reel', 'reels', 'hashtag']);

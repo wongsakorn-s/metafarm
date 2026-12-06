@@ -3,7 +3,7 @@
 // Messenger: กดแล้วคัดลอกข้อความสินค้าไว้ก่อน (Messenger มักไม่ใส่ข้อความจากลิงก์ให้) แล้วจึงเปิดแชต
 // ไม่มี JS ก็ใช้ได้ (เป็นลิงก์ธรรมดา)
 import Icon from './Icon.astro';
-import { actionLabel, contactActions, shortLabel, type Channel, type Intent } from '../lib/contact.ts';
+import { actionLabel, contactActions, secondaryName, shortLabel, type Channel, type Intent } from '../lib/contact.ts';
 
 interface Props {
   message?: string;
@@ -38,7 +38,7 @@ const external = (ch: Channel) => (ch === 'phone' ? {} : { rel: 'noopener' });
         </a>
       ) : (
         <a href={a.href} {...external(a.channel)} data-channel={a.channel} data-copy={a.channel === 'messenger' ? a.message : undefined}
-          class="btn-ghost flex-1 sm:flex-none" aria-label={actionLabel(a.channel, intent)}>
+          class="btn-ghost flex-1 sm:flex-none" aria-label={secondaryName(a.channel, intent)}>
           <Icon name={icon[a.channel]} class:list={['size-5', iconTone[a.channel]]} />{shortLabel[a.channel]}
         </a>
       ))}
