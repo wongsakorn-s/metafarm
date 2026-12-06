@@ -6,6 +6,11 @@ import { actionLabel, contactActions, messengerBase, secondaryName, shortLabel }
 import { ldJson } from '../lib/seo.ts';
 import Icon from '../components/Icon.astro';
 import FooterLink from '../components/FooterLink.astro';
+// โหลดฟอนต์ที่ใช้บนหน้าจอแรกล่วงหน้า (ตัวอักษรไทย 400/600/700 + ละติน 400) — ไม่งั้นฟอนต์มาช้ากว่าข้อความ แล้วหน้าเด้งตอนสลับฟอนต์ (CLS 0.2 บน CI)
+import thai400 from '@fontsource/sarabun/files/sarabun-thai-400-normal.woff2?url';
+import thai600 from '@fontsource/sarabun/files/sarabun-thai-600-normal.woff2?url';
+import thai700 from '@fontsource/sarabun/files/sarabun-thai-700-normal.woff2?url';
+import latin400 from '@fontsource/sarabun/files/sarabun-latin-400-normal.woff2?url';
 
 interface Props {
   title: string;
@@ -56,6 +61,9 @@ const nav = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {[thai400, thai600, thai700, latin400].map((href) => (
+      <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />
+    ))}
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
