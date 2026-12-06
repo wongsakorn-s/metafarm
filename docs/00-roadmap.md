@@ -353,3 +353,8 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 
 - เทสต์ `.astro` ด้วย Astro Container API: `src/components/ContactButtons.test.ts` เรนเดอร์ `ContactButtons`, `FooterLink`, `MediaGallery` เป็น HTML แล้วตรวจด้วย `linkedom` (aria-label ของปุ่มรองต้องขึ้นต้นด้วยข้อความที่เห็น, ช่องทางว่างไม่แสดง, `data-copy` ของ Messenger, ตัวนับ "1/N" ของแกลเลอรี, slot `empty`)
 - ใช้ `vitest.components.config.ts` (`getViteConfig`) แยกจาก `vitest.config.ts` เพื่อไม่กระทบเทสต์เซิร์ฟเวอร์ที่ใช้ miniflare · `bun run test` รันทั้งสองชุด (`test:components` รันเฉพาะคอมโพเนนต์) · CI ใช้ `bun run test` อยู่แล้ว
+
+## Lighthouse CI + budget (2026-12-07)
+
+- `scripts/lighthouse.mjs` ล้มเมื่อเกินงบของตัวเลขจริง (LCP ≤ 4 วินาที, CLS ≤ 0.1, TBT ≤ 300 ms, น้ำหนักหน้า ≤ 1.2 MB) หรือคะแนนต่ำกว่า `MIN_SCORE` · วัดในเครื่อง 6 หน้า: perf 93–96, a11y/best-practices 100, LCP 2.4–2.9 วินาที, CLS ≤ 0.03, TBT 0, น้ำหนัก 230–811 KB
+- job `lighthouse` ใน `ci.yml` (เกณฑ์ 85 เพราะเครื่อง CI แกว่ง) วัด 8 หน้า รวมรังตัวอย่าง Z901 · SEO ในเครื่องได้ 69 เพราะเว็บยังไม่ยืนยันช่องทางติดต่อ → middleware ส่ง `noindex` (ตั้งใจ) · CI ตั้ง `contact.confirmed=1` ใน D1 ของ CI เท่านั้น

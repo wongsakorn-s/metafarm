@@ -83,3 +83,38 @@ jobs:
       - name: Preview log
         if: failure()
         run: cat preview.log
+
+  # Lighthouse (มือถือ) — คะแนน ≥ 85 ทุกหมวด + งบตัวเลขจริง (LCP ≤ 4 วินาที, CLS ≤ 0.1, TBT ≤ 300 ms, น้ำหนักหน้า ≤ 1.2 MB) ของหน้าสาธารณะหลัก
+  # ใช้ D1 ในเครื่อง + รังตัวอย่าง (ไม่แตะ Cloudflare ไม่ใช้ secret) · ตั้ง "ช่องทางติดต่อยืนยันแล้ว" เฉพาะใน D1 ของ CI เพื่อไม่ให้ middleware ใส่ noindex (ไม่งั้น SEO ได้ 69 เสมอ)
+  # เกณฑ์ 85 (ในเครื่อง 90) เพราะเครื่อง CI วัดแกว่งกว่า · รันในเครื่อง: bun run build && bunx astro preview --port 4500 แล้ว bun run check:lighthouse
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Apply migrations to the local (empty) D1
+        run: bun run db:migrate:local
+      - name: Seed sample hives and mark contact as confirmed (local D1 only)
+        run: |
+          bunx wrangler d1 execute metafarm-db --local --file scripts/ci-seed.sql
+          bunx wrangler d1 execute metafarm-db --local --command "INSERT OR REPLACE INTO settings (key, value) VALUES ('contact.confirmed', '1')"
+      - name: Start preview
+        run: |
+          bunx astro preview --port 4500 > preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:4500/ && exit 0; sleep 1; done
+          cat preview.log; exit 1
+      - name: Lighthouse
+        run: bun run check:lighthouse
+        env:
+          BASE_URL: http://localhost:4500
+          CHROME_PATH: /usr/bin/google-chrome
+          MIN_SCORE: '0.85'
+          PAGES: /,/gallery,/products,/passport,/passport/Z901,/products/hives/Z901,/stingless-bee,/contact
+      - name: Preview log
+        if: failure()
+        run: cat preview.log
