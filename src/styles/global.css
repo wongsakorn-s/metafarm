@@ -55,7 +55,9 @@
     interpolate-size: allow-keywords;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+    }
   }
   body {
     font-family: var(--font-sans);
@@ -75,7 +77,9 @@
     box-shadow: none;
   }
   /* ไม่ให้ iOS ซูมเข้าตอนแตะช่องกรอก */
-  input, select, textarea {
+  input,
+  select,
+  textarea {
     font-size: 16px;
   }
   /* ช่องวันที่บน iOS Safari: (1) มีความกว้างขั้นต่ำของตัวเอง ไม่หดตามคอลัมน์ → ล้นกรอบ
@@ -94,11 +98,19 @@
   }
   /* ช่องวันที่ที่ยังว่าง: iOS แสดง "วันนี้" ทั้งที่ยังไม่ได้เลือก → ซ่อนตัวเลขแล้วแสดง "ยังไม่ระบุ" แทน
      (สคริปต์ admin-forms.ts ใส่ data-empty และป้าย .date-placeholder ให้) */
-  input[data-empty]:not(:focus) { color: transparent; }
+  input[data-empty]:not(:focus) {
+    color: transparent;
+  }
   /* Chrome/Android วาด "mm/dd/yyyy" ในส่วนย่อยของช่อง (ไม่รับสีจากช่อง) จึงซ้อนกับป้าย "ยังไม่ระบุ" → ซ่อนส่วนนั้นด้วย
      แตะช่องแล้ว (:focus) กลับมาแสดงตามปกติให้พิมพ์/เลือกวันที่ */
-  input[data-empty]:not(:focus)::-webkit-datetime-edit { opacity: 0; }
-  .date-wrap { position: relative; display: block; min-width: 0; }
+  input[data-empty]:not(:focus)::-webkit-datetime-edit {
+    opacity: 0;
+  }
+  .date-wrap {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
   .date-placeholder {
     position: absolute;
     inset-inline: 0.75rem;
@@ -122,24 +134,47 @@
     background-size: 1.25rem;
   }
   input:not([data-empty]) + .date-placeholder,
-  input:focus + .date-placeholder { display: none; }
+  input:focus + .date-placeholder {
+    display: none;
+  }
   /* แตะแล้วตอบทันที (ไม่มีหน่วง 300ms รอดับเบิลแตะ) และเคอร์เซอร์มือบนทุกอย่างที่กดได้
      (Tailwind 4 ตั้งปุ่มเป็น cursor: default) */
-  a, button, summary, label, select, [role='button'] {
+  a,
+  button,
+  summary,
+  label,
+  select,
+  [role='button'] {
     touch-action: manipulation;
   }
-  button:not(:disabled), summary, label[for], [role='button'], select {
+  button:not(:disabled),
+  summary,
+  label[for],
+  [role='button'],
+  select {
     cursor: pointer;
   }
   /* หัวข้อสั้นตัดบรรทัดสมดุล ไม่เหลือคำเดียวค้างบรรทัดล่าง (เบราว์เซอร์ที่ไม่รองรับก็ตัดตามปกติ) */
-  h1, h2, h3 { text-wrap: balance; }
-  p { text-wrap: pretty; }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
   /* ตัวเลขที่เทียบกัน (สถิติ ราคา) กว้างเท่ากัน ไม่กระตุกเมื่อเปลี่ยน */
-  [data-num] { font-variant-numeric: tabular-nums; }
+  [data-num] {
+    font-variant-numeric: tabular-nums;
+  }
 
   /* <details>: ใช้ลูกศรของเราแทนสามเหลี่ยมของเบราว์เซอร์ (ดู @utility disclosure) */
-  summary { list-style: none; }
-  summary::-webkit-details-marker { display: none; }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
 /* เปิด/ปิด <details> แบบนุ่ม (Chrome/Edge รุ่นใหม่) — เบราว์เซอร์อื่นเปิดทันทีตามเดิม ไม่มีอะไรเสีย */
@@ -147,14 +182,20 @@
   details::details-content {
     block-size: 0;
     overflow-y: clip;
-    transition: block-size var(--duration-base) var(--ease-out-soft), content-visibility var(--duration-base) allow-discrete;
+    transition:
+      block-size var(--duration-base) var(--ease-out-soft),
+      content-visibility var(--duration-base) allow-discrete;
   }
-  details[open]::details-content { block-size: auto; }
+  details[open]::details-content {
+    block-size: auto;
+  }
 }
 
 /* ผู้ใช้ที่ตั้งเครื่องให้ "ลดการเคลื่อนไหว": ตัดแอนิเมชัน/ทรานสิชันเกือบทั้งหมด */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -168,11 +209,11 @@
 }
 /* การ์ดที่กดได้ทั้งใบ: ยกขึ้นเล็กน้อยเมื่อชี้ (คอม) และยุบเมื่อกด (มือถือ) */
 @utility card-link {
-  @apply card block transition-[border-color,box-shadow,transform] duration-(--duration-fast) hover:border-palm-500 hover:shadow-raised active:scale-[0.99];
+  @apply block card transition-[border-color,box-shadow,transform] duration-(--duration-fast) hover:border-palm-500 hover:shadow-raised active:scale-[0.99];
 }
 /* ปุ่ม: เปลี่ยนสีเมื่อชี้ ยุบเล็กน้อยเมื่อกด (ตอบสนองภายใน 100ms) จางลงเมื่อปิดใช้ */
 @utility btn {
-  @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-(--duration-fast) active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-(--duration-fast) select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60;
 }
 @utility btn-primary {
   @apply btn bg-palm-600 text-white shadow-card hover:bg-palm-700 active:bg-palm-900;
@@ -197,17 +238,20 @@
     block-size: 1.25rem;
     background: currentColor;
     opacity: 0.55;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
     transition: transform var(--duration-base) var(--ease-out-soft);
   }
-  details[open] > &::after { transform: rotate(180deg); }
+  details[open] > &::after {
+    transform: rotate(180deg);
+  }
 }
 /* ลิงก์ "ข้ามไปเนื้อหาหลัก" สำหรับผู้ใช้คีย์บอร์ด: ซ่อนจนกว่าจะกด Tab */
 @utility skip-link {
-  @apply sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-palm-900 focus:px-4 focus:py-3 focus:font-semibold focus:text-white focus:shadow-raised;
+  @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-palm-900 focus:px-4 focus:py-3 focus:font-semibold focus:text-white focus:shadow-raised;
 }
 @utility field {
-  @apply block w-full min-w-0 min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted/70;
+  @apply block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted/70;
   /* px-3 (ชั้น utilities) ชนะ padding ขวาของ select ในชั้น base → ข้อความยาวทับลูกศร (รีวิว UX 2026-10-18) — เว้นที่ให้ลูกศรอีกครั้งที่นี่ */
   &:is(select:not([multiple]):not([size])) {
     padding-inline-end: 2.5rem;
@@ -233,32 +277,89 @@
 }
 /* ข้อความเนื้อหาจากไฟล์ Markdown (content/*.md) */
 @layer components {
-  .prose-mf { font-size: 1.0625rem; line-height: 1.8; max-width: 46rem; }
-  .prose-mf > * + * { margin-top: 1rem; }
-  .prose-mf h2 { font-size: 1.5rem; font-weight: 700; margin-top: 2rem; line-height: 1.35; color: var(--color-palm-900); }
-  .prose-mf h3 { font-size: 1.2rem; font-weight: 600; margin-top: 1.5rem; }
-  .prose-mf ul { list-style: disc; padding-left: 1.4rem; }
-  .prose-mf ol { list-style: decimal; padding-left: 1.4rem; }
-  .prose-mf li + li { margin-top: 0.4rem; }
-  .prose-mf a { color: var(--color-palm-700); text-decoration: underline; text-underline-offset: 2px; }
-  .prose-mf blockquote { border-left: 4px solid var(--color-honey-400); background: var(--color-honey-50); border-radius: 0 0.75rem 0.75rem 0; padding: 0.75rem 1rem; }
-  .prose-mf blockquote > * + * { margin-top: 0.5rem; }
-  .prose-mf hr { border: 0; border-top: 1px solid var(--color-line); margin: 2rem 0; }
-  .prose-mf strong { font-weight: 600; }
+  .prose-mf {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+    max-width: 46rem;
+  }
+  .prose-mf > * + * {
+    margin-top: 1rem;
+  }
+  .prose-mf h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-top: 2rem;
+    line-height: 1.35;
+    color: var(--color-palm-900);
+  }
+  .prose-mf h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-top: 1.5rem;
+  }
+  .prose-mf ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  .prose-mf ol {
+    list-style: decimal;
+    padding-left: 1.4rem;
+  }
+  .prose-mf li + li {
+    margin-top: 0.4rem;
+  }
+  .prose-mf a {
+    color: var(--color-palm-700);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-mf blockquote {
+    border-left: 4px solid var(--color-honey-400);
+    background: var(--color-honey-50);
+    border-radius: 0 0.75rem 0.75rem 0;
+    padding: 0.75rem 1rem;
+  }
+  .prose-mf blockquote > * + * {
+    margin-top: 0.5rem;
+  }
+  .prose-mf hr {
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    margin: 2rem 0;
+  }
+  .prose-mf strong {
+    font-weight: 600;
+  }
   /* รูปที่กดดูขยายได้ (src/scripts/lightbox.ts) */
-  [data-zoom], .prose-mf img { cursor: zoom-in; }
+  [data-zoom],
+  .prose-mf img {
+    cursor: zoom-in;
+  }
   /* รูปจริงของฟาร์มในบทความ (Markdown ![alt](/photos/farm/…)) */
-  .prose-mf img { display: block; width: 100%; height: auto; border-radius: 1rem; box-shadow: var(--shadow-card); background: var(--color-palm-50); }
+  .prose-mf img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card);
+    background: var(--color-palm-50);
+  }
 }
 /* แถวที่เลื่อนแนวนอนได้ (ตัวกรอง/ชิป): ขอบขวาจางลง บอกว่ายังมีต่อ */
 @utility scroll-fade {
   mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 /* ป้าย "รอส่ง" และข้อความแจ้ง (AdminLayout): หน้าที่มีแถบบันทึกติดล่างจอบนมือถือ ([data-sticky-save]) ยกขึ้นเหนือแถบ
    เดิมป้ายอยู่ระดับเดียวกับแถบ → แตะกลางปุ่ม "สร้างรัง"/"บันทึก" แล้วไปหน้ารอส่งแทน ข้อมูลที่กรอกหาย */
 @media (width < 48rem) {
-  body:has([data-sticky-save]) [data-outbox-badge] { bottom: calc(10rem + env(safe-area-inset-bottom)); }
-  body:has([data-sticky-save]) #outbox-toast { bottom: calc(13.5rem + env(safe-area-inset-bottom)); }
+  body:has([data-sticky-save]) [data-outbox-badge] {
+    bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+  body:has([data-sticky-save]) #outbox-toast {
+    bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
 }

@@ -52,7 +52,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     }
     // หมวดขาย ตั้งค่า และจัดการผู้ใช้ = เจ้าของเท่านั้น (กันทั้งเปิดหน้า ส่งฟอร์ม และดาวน์โหลดไฟล์)
     if (!pathAllowed(user, pathname)) {
-      if (!isGet || /\.[a-z0-9]+$/i.test(pathname)) return deny(ctx.request, new Response('ไม่มีสิทธิ์', { status: 403, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } }));
+      if (!isGet || /\.[a-z0-9]+$/i.test(pathname))
+        return deny(
+          ctx.request,
+          new Response('ไม่มีสิทธิ์', { status: 403, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } }),
+        );
       return next('/admin/forbidden');
     }
   }

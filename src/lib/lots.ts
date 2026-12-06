@@ -44,7 +44,10 @@ export type LabelSheet = keyof typeof LABEL_SHEETS;
 // ---------- ฟอร์ม ----------
 
 const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v);
-const date = z.preprocess(blank, z.iso.date('วันที่ไม่ถูกต้อง').refine((d) => d <= todayBangkok(), 'วันที่ต้องไม่เกินวันนี้'));
+const date = z.preprocess(
+  blank,
+  z.iso.date('วันที่ไม่ถูกต้อง').refine((d) => d <= todayBangkok(), 'วันที่ต้องไม่เกินวันนี้'),
+);
 
 export const newLotSchema = z.object({
   eventIds: z.array(z.coerce.number().int().positive()).min(1, 'เลือกการเก็บน้ำหวานอย่างน้อย 1 ครั้ง'),

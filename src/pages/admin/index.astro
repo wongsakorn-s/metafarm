@@ -31,12 +31,7 @@ const count = (s: string) => d.byStatus.find((x) => x.status === s)?.n ?? 0;
 const total = d.byStatus.reduce((n, x) => n + x.n, 0);
 const readinessLeft = readiness ? readiness.total - readiness.done : 0;
 
-const hasPending =
-  (owner && oc.awaiting > 0) ||
-  (owner && oc.toShip > 0) ||
-  d.incomplete > 0 ||
-  photoCount > 0 ||
-  (owner && readinessLeft > 0);
+const hasPending = (owner && oc.awaiting > 0) || (owner && oc.toShip > 0) || d.incomplete > 0 || photoCount > 0 || (owner && readinessLeft > 0);
 
 const stats = [
   { label: 'ทั้งหมด', value: total, href: '/admin/hives' },
@@ -61,7 +56,10 @@ const [prod, linesNow, linesPrev] = await Promise.all([
 ]);
 const honey = months.map((m) => prod.get(m)?.honeyMl ?? 0);
 const growth = months.map((m) => (prod.get(m)?.broodSplits ?? 0) + (prod.get(m)?.queenCells ?? 0));
-const revByYear = new Map([[ty, monthlyRevenue(linesNow)], [ty - 1, monthlyRevenue(linesPrev)]]);
+const revByYear = new Map([
+  [ty, monthlyRevenue(linesNow)],
+  [ty - 1, monthlyRevenue(linesPrev)],
+]);
 const revenue = months.map((m) => revByYear.get(Number(m.slice(0, 4)))?.[Number(m.slice(5, 7)) - 1] ?? 0);
 /** เดือนนี้ / เดือนก่อน (index 11 / 10) */
 const kpi = (arr: number[]) => ({ now: arr[11] ?? 0, prev: arr[10] ?? 0 });
@@ -71,25 +69,62 @@ const change = (k: { now: number; prev: number }) => {
   return d === 0 ? 'เท่าเดือนก่อน' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% จากเดือนก่อน`;
 };
 const cards = [
-  { label: 'น้ำผึ้งเดือนนี้', value: kpi(honey).now.toLocaleString('th-TH'), unit: 'มล.', note: change(kpi(honey)), href: '/admin/production', tone: 'text-honey-700' },
-  { label: 'ขยายรังเดือนนี้', value: kpi(growth).now.toLocaleString('th-TH'), unit: 'ครั้ง', note: change(kpi(growth)), href: '/admin/production', tone: 'text-palm-700' },
-  ...(owner ? [
-    { label: 'ยอดขายเดือนนี้', value: kpi(revenue).now.toLocaleString('th-TH'), unit: 'บาท', note: change(kpi(revenue)), href: '/admin/reports', tone: 'text-palm-700' },
-    { label: 'ออเดอร์ที่ต้องทำ', value: String(oc.awaiting + oc.toShip), unit: 'ออเดอร์', note: `รอชำระ ${oc.awaiting} · รอส่ง ${oc.toShip}`, href: '/admin/orders?status=open', tone: 'text-palm-700' },
-  ] : [
-    { label: 'รังที่ยังอยู่', value: count('active').toLocaleString('th-TH'), unit: 'รัง', note: '', href: '/admin/hives?status=active', tone: 'text-palm-700' },
-  ]),
+  {
+    label: 'น้ำผึ้งเดือนนี้',
+    value: kpi(honey).now.toLocaleString('th-TH'),
+    unit: 'มล.',
+    note: change(kpi(honey)),
+    href: '/admin/production',
+    tone: 'text-honey-700',
+  },
+  {
+    label: 'ขยายรังเดือนนี้',
+    value: kpi(growth).now.toLocaleString('th-TH'),
+    unit: 'ครั้ง',
+    note: change(kpi(growth)),
+    href: '/admin/production',
+    tone: 'text-palm-700',
+  },
+  ...(owner
+    ? [
+        {
+          label: 'ยอดขายเดือนนี้',
+          value: kpi(revenue).now.toLocaleString('th-TH'),
+          unit: 'บาท',
+          note: change(kpi(revenue)),
+          href: '/admin/reports',
+          tone: 'text-palm-700',
+        },
+        {
+          label: 'ออเดอร์ที่ต้องทำ',
+          value: String(oc.awaiting + oc.toShip),
+          unit: 'ออเดอร์',
+          note: `รอชำระ ${oc.awaiting} · รอส่ง ${oc.toShip}`,
+          href: '/admin/orders?status=open',
+          tone: 'text-palm-700',
+        },
+      ]
+    : [{ label: 'รังที่ยังอยู่', value: count('active').toLocaleString('th-TH'), unit: 'รัง', note: '', href: '/admin/hives?status=active', tone: 'text-palm-700' }]),
 ];
 ---
 
 <AdminLayout title="ภาพรวม" active="dashboard">
-  {Astro.url.searchParams.get('welcome') && <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900">ตั้งรหัสผ่านใหม่แล้ว — ยินดีต้อนรับ {Astro.locals.user?.name}</p>}
+  {Astro.url.searchParams.get('welcome') && (
+    <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900">
+      ตั้งรหัสผ่านใหม่แล้ว — ยินดีต้อนรับ {Astro.locals.user?.name}
+    </p>
+  )}
 
   {/* ตัวเลข 5 ตัวในการ์ดเดียว — แตะแต่ละตัวเพื่อดูรายการ */}
   <section aria-label="สรุปจำนวนรัง" class="card grid grid-cols-5 divide-x divide-line !p-0">
     {stats.map((s) => (
-      <a href={s.href} class="flex min-h-20 flex-col items-center justify-center px-1 py-3 text-center transition first:rounded-l-2xl last:rounded-r-2xl hover:bg-palm-50 active:bg-palm-50">
-        <span data-num class="text-xl font-bold leading-tight text-palm-700 md:text-3xl">{s.value.toLocaleString('th-TH')}</span>
+      <a
+        href={s.href}
+        class="flex min-h-20 flex-col items-center justify-center px-1 py-3 text-center transition first:rounded-l-2xl last:rounded-r-2xl hover:bg-palm-50 active:bg-palm-50"
+      >
+        <span data-num class="text-xl font-bold leading-tight text-palm-700 md:text-3xl">
+          {s.value.toLocaleString('th-TH')}
+        </span>
         <span class="text-xs leading-snug text-muted md:text-sm">{s.label}</span>
       </a>
     ))}
@@ -100,7 +135,9 @@ const cards = [
     {cards.map((c) => (
       <a href={c.href} class="card-link flex flex-col !p-4">
         <span class="text-sm text-muted">{c.label}</span>
-        <span data-num class:list={['text-2xl font-bold leading-tight md:text-3xl', c.tone]}>{c.value} <span class="text-sm font-medium text-muted">{c.unit}</span></span>
+        <span data-num class:list={['text-2xl font-bold leading-tight md:text-3xl', c.tone]}>
+          {c.value} <span class="text-sm font-medium text-muted">{c.unit}</span>
+        </span>
         {c.note && <span class="mt-1 text-[0.8125rem] text-muted">{c.note}</span>}
       </a>
     ))}
@@ -109,39 +146,62 @@ const cards = [
   {/* สิ่งที่ต้องทำ: แสดงเฉพาะแถวที่มีงานค้าง */}
   <ul class="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface" aria-label="สิ่งที่ต้องทำ">
     {owner && oc.awaiting > 0 && (
-      <li><a href="/admin/orders?status=awaiting_payment" class="flex min-h-14 items-center gap-3 bg-honey-50 px-4 py-2 active:bg-honey-100">
-        <Icon name="wallet" class="size-6 text-honey-700" />
-        <span class="flex-1"><strong>{oc.awaiting} ออเดอร์</strong> รอชำระ <span data-num class="text-sm text-muted">· {baht(oc.awaitingTotal)}</span></span>
-        <Icon name="chevron" class="size-5 text-muted" />
-      </a></li>
+      <li>
+        <a href="/admin/orders?status=awaiting_payment" class="flex min-h-14 items-center gap-3 bg-honey-50 px-4 py-2 active:bg-honey-100">
+          <Icon name="wallet" class="size-6 text-honey-700" />
+          <span class="flex-1">
+            <strong>{oc.awaiting} ออเดอร์</strong> รอชำระ{' '}
+            <span data-num class="text-sm text-muted">
+              · {baht(oc.awaitingTotal)}
+            </span>
+          </span>
+          <Icon name="chevron" class="size-5 text-muted" />
+        </a>
+      </li>
     )}
     {owner && oc.toShip > 0 && (
-      <li><a href="/admin/orders?status=paid" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
-        <Icon name="truck" class="size-6 text-palm-700" />
-        <span class="flex-1"><strong>{oc.toShip} ออเดอร์</strong> ชำระแล้ว รอส่ง</span>
-        <Icon name="chevron" class="size-5 text-muted" />
-      </a></li>
+      <li>
+        <a href="/admin/orders?status=paid" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
+          <Icon name="truck" class="size-6 text-palm-700" />
+          <span class="flex-1">
+            <strong>{oc.toShip} ออเดอร์</strong> ชำระแล้ว รอส่ง
+          </span>
+          <Icon name="chevron" class="size-5 text-muted" />
+        </a>
+      </li>
     )}
     {d.incomplete > 0 && (
-      <li><a href="/admin/todo" class="flex min-h-14 items-center gap-3 bg-honey-50 px-4 py-2 active:bg-honey-100">
-        <Icon name="help" class="size-6 text-honey-700" />
-        <span class="flex-1"><strong>{d.incomplete} รัง</strong> ข้อมูลยังไม่ครบ</span>
-        <Icon name="chevron" class="size-5 text-muted" />
-      </a></li>
+      <li>
+        <a href="/admin/todo" class="flex min-h-14 items-center gap-3 bg-honey-50 px-4 py-2 active:bg-honey-100">
+          <Icon name="help" class="size-6 text-honey-700" />
+          <span class="flex-1">
+            <strong>{d.incomplete} รัง</strong> ข้อมูลยังไม่ครบ
+          </span>
+          <Icon name="chevron" class="size-5 text-muted" />
+        </a>
+      </li>
     )}
     {photoCount > 0 && (
-      <li><a href="/admin/photos" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
-        <Icon name="camera" class="size-6 text-palm-700" />
-        <span class="flex-1"><strong>{photoCount} รัง</strong> รอถ่ายรูป</span>
-        <Icon name="chevron" class="size-5 text-muted" />
-      </a></li>
+      <li>
+        <a href="/admin/photos" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
+          <Icon name="camera" class="size-6 text-palm-700" />
+          <span class="flex-1">
+            <strong>{photoCount} รัง</strong> รอถ่ายรูป
+          </span>
+          <Icon name="chevron" class="size-5 text-muted" />
+        </a>
+      </li>
     )}
     {owner && readinessLeft > 0 && (
-      <li><a href="/admin/readiness" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
-        <Icon name="checklist" class="size-6 text-palm-700" />
-        <span class="flex-1"><strong>เตรียมเปิดเว็บ</strong> <span class="text-sm text-muted">เหลืออีก {readinessLeft} รายการ</span></span>
-        <Icon name="chevron" class="size-5 text-muted" />
-      </a></li>
+      <li>
+        <a href="/admin/readiness" class="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-canvas">
+          <Icon name="checklist" class="size-6 text-palm-700" />
+          <span class="flex-1">
+            <strong>เตรียมเปิดเว็บ</strong> <span class="text-sm text-muted">เหลืออีก {readinessLeft} รายการ</span>
+          </span>
+          <Icon name="chevron" class="size-5 text-muted" />
+        </a>
+      </li>
     )}
     {!hasPending && (
       <li class="flex min-h-14 items-center justify-center gap-2 px-4 py-3 text-muted">
@@ -154,13 +214,23 @@ const cards = [
   {/* กราฟ 2 อัน */}
   <div class="mt-6 grid gap-6 lg:grid-cols-2">
     <section class="card" aria-label="กราฟน้ำผึ้ง 12 เดือน">
-      <MonthChart title="น้ำผึ้งที่เก็บได้ 12 เดือนล่าสุด" unit="มล./เดือน" months={months} series={[{ label: 'น้ำผึ้ง', color: '#e0a800', values: honey }]}
-        empty="ยังไม่มีการบันทึกเก็บน้ำหวานใน 12 เดือนล่าสุด" />
+      <MonthChart
+        title="น้ำผึ้งที่เก็บได้ 12 เดือนล่าสุด"
+        unit="มล./เดือน"
+        months={months}
+        series={[{ label: 'น้ำผึ้ง', color: '#e0a800', values: honey }]}
+        empty="ยังไม่มีการบันทึกเก็บน้ำหวานใน 12 เดือนล่าสุด"
+      />
     </section>
     {owner ? (
       <section class="card" aria-label="กราฟยอดขาย 12 เดือน">
-        <MonthChart title="ยอดขาย 12 เดือนล่าสุด" unit="บาท/เดือน" months={months} series={[{ label: 'ยอดขาย', color: '#0b7a3e', values: revenue }]}
-          empty="ยังไม่มีออเดอร์ที่ชำระแล้วใน 12 เดือนล่าสุด" />
+        <MonthChart
+          title="ยอดขาย 12 เดือนล่าสุด"
+          unit="บาท/เดือน"
+          months={months}
+          series={[{ label: 'ยอดขาย', color: '#0b7a3e', values: revenue }]}
+          empty="ยังไม่มีออเดอร์ที่ชำระแล้วใน 12 เดือนล่าสุด"
+        />
       </section>
     ) : (
       <section class="card" aria-label="กราฟการขยายรัง 12 เดือน">
@@ -172,20 +242,30 @@ const cards = [
   {/* เหตุการณ์ล่าสุด (ลดเหลือ 5 รายการ) */}
   <section class="card mt-6" aria-labelledby="recent-h">
     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="recent-h" class="text-lg font-semibold">เหตุการณ์ล่าสุด</h2>
-      <a class="inline-flex min-h-11 items-center text-sm font-medium text-palm-700 underline" href="/admin/hives?sort=recent">ดูทั้งหมด →</a>
+      <h2 id="recent-h" class="text-lg font-semibold">
+        เหตุการณ์ล่าสุด
+      </h2>
+      <a class="inline-flex min-h-11 items-center text-sm font-medium text-palm-700 underline" href="/admin/hives?sort=recent">
+        ดูทั้งหมด →
+      </a>
     </div>
     <ul class="divide-y divide-line">
       {d.recent.slice(0, 5).map(({ e, code }) => (
         <li class="flex items-center gap-3 py-2">
-          <span class="grid size-8 shrink-0 place-items-center rounded-full bg-palm-50 text-palm-700"><Icon name={eventIcon[e.type]} class="size-4" /></span>
+          <span class="grid size-8 shrink-0 place-items-center rounded-full bg-palm-50 text-palm-700">
+            <Icon name={eventIcon[e.type]} class="size-4" />
+          </span>
           <div class="min-w-0 flex-1">
-            <a class="font-semibold text-palm-700 hover:underline" href={`/admin/hives/${code}`}>{code}</a>
+            <a class="font-semibold text-palm-700 hover:underline" href={`/admin/hives/${code}`}>
+              {code}
+            </a>
             <span class="ml-1">{eventLabel[e.type]}</span>
             {e.honeyMl ? <span class="ml-1 text-honey-700">{e.honeyMl.toLocaleString('th-TH')} มล.</span> : null}
             {e.type === 'status_change' && e.toStatus ? <span class="ml-1">→ {statusLabel[e.toStatus]}</span> : null}
           </div>
-          <time class="shrink-0 text-sm text-muted" datetime={e.occurredOn}>{formatThaiDate(e.occurredOn, e.occurredOnPrecision)}</time>
+          <time class="shrink-0 text-sm text-muted" datetime={e.occurredOn}>
+            {formatThaiDate(e.occurredOn, e.occurredOnPrecision)}
+          </time>
         </li>
       ))}
     </ul>

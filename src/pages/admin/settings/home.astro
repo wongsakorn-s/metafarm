@@ -47,19 +47,33 @@ if (Astro.request.method === 'POST') {
   if (intent === 'course') {
     const p = courseSchema.safeParse(values);
     if (p.success && (await saveCourse(db, user, p.data, version))) return Astro.redirect(`/admin/settings/home?saved=course#c-${p.data.slug}`, 303);
-    if (p.success) conflict = true; else errors = fieldErrors(p.error);
+    if (p.success) conflict = true;
+    else errors = fieldErrors(p.error);
     errorWhere = `course:${values.slug}`;
   } else if (intent === 'hero') {
     const p = heroSchema.safeParse(values);
-    if (!p.success) { errors = fieldErrors(p.error); errorWhere = 'hero'; }
-    else if (p.data.heroHive && !(await getHeroPhoto(db, p.data.heroHive))) { errors = { heroHive: `รัง ${p.data.heroHive} ยังไม่มีรูปสมุดพก (หรือไม่มีรังนี้) — เลือกรังที่มีรูป` }; errorWhere = 'hero'; }
-    else if (p.data.heroHive && (await heroTooSmall(p.data.heroHive))) { errors = { heroHive: heroSmallMsg }; errorWhere = 'hero'; }
-    else if (await saveHero(db, user, p.data.heroHive, version)) return Astro.redirect('/admin/settings/home?saved=hero#hero', 303);
-    else { conflict = true; errorWhere = 'hero'; }
+    if (!p.success) {
+      errors = fieldErrors(p.error);
+      errorWhere = 'hero';
+    } else if (p.data.heroHive && !(await getHeroPhoto(db, p.data.heroHive))) {
+      errors = { heroHive: `รัง ${p.data.heroHive} ยังไม่มีรูปสมุดพก (หรือไม่มีรังนี้) — เลือกรังที่มีรูป` };
+      errorWhere = 'hero';
+    } else if (p.data.heroHive && (await heroTooSmall(p.data.heroHive))) {
+      errors = { heroHive: heroSmallMsg };
+      errorWhere = 'hero';
+    } else if (await saveHero(db, user, p.data.heroHive, version)) return Astro.redirect('/admin/settings/home?saved=hero#hero', 303);
+    else {
+      conflict = true;
+      errorWhere = 'hero';
+    }
   } else if (intent === 'homeVideo') {
     // ลิงก์ YouTube แทนไฟล์ · ว่าง = เอาวิดีโอออก (ไฟล์ที่อัปโหลดจะส่งผ่าน PUT /admin/settings/video แยกต่างหาก)
     const r = await setHomeVideo(db, getMedia(), user, { youtube: String(form.get('youtube') ?? '') });
-    if (r.ok) return Astro.redirect(`/admin/settings/home?msg=${encodeURIComponent(String(form.get('youtube') ?? '').trim() ? 'ตั้งวิดีโอ YouTube หน้าแรกแล้ว' : 'เอาวิดีโอหน้าแรกออกแล้ว')}#home-video`, 303);
+    if (r.ok)
+      return Astro.redirect(
+        `/admin/settings/home?msg=${encodeURIComponent(String(form.get('youtube') ?? '').trim() ? 'ตั้งวิดีโอ YouTube หน้าแรกแล้ว' : 'เอาวิดีโอหน้าแรกออกแล้ว')}#home-video`,
+        303,
+      );
     errors = { youtube: r.error };
     errorWhere = 'homeVideo';
   }
@@ -81,55 +95,136 @@ const settingsTabs = [
 
 <AdminLayout title="หน้าแรกและหลักสูตร" active="settingsHome">
   <SubTabs label="หมวดหน้าเว็บ" active="settingsHome" tabs={settingsTabs} />
-  {conflict && <Notice tone="warn" class="mb-4">ยังไม่ได้บันทึก — มีคนบันทึกการตั้งค่าไปก่อนระหว่างที่คุณแก้อยู่ ตรวจค่าในฟอร์มอีกครั้ง แล้วกดบันทึกเพื่อยืนยัน</Notice>}
-  {notice && <Notice tone="ok" class="mb-4">{notice}</Notice>}
-  {saved && <Notice tone="ok" class="mb-4">บันทึกแล้ว — ลูกค้าบางคนอาจเห็นค่าเก่าอีกไม่เกิน 5 นาที</Notice>}
+  {conflict && (
+    <Notice tone="warn" class="mb-4">
+      ยังไม่ได้บันทึก — มีคนบันทึกการตั้งค่าไปก่อนระหว่างที่คุณแก้อยู่ ตรวจค่าในฟอร์มอีกครั้ง แล้วกดบันทึกเพื่อยืนยัน
+    </Notice>
+  )}
+  {notice && (
+    <Notice tone="ok" class="mb-4">
+      {notice}
+    </Notice>
+  )}
+  {saved && (
+    <Notice tone="ok" class="mb-4">
+      บันทึกแล้ว — ลูกค้าบางคนอาจเห็นค่าเก่าอีกไม่เกิน 5 นาที
+    </Notice>
+  )}
 
   <div class="space-y-6">
-  <form method="post" class="card space-y-3 scroll-mt-20" id="hero">
-    <input type="hidden" name="intent" value="hero" /><input type="hidden" name="version" value={version} />
-    <h2 class="text-lg font-semibold">รูปหัวหน้าแรกของเว็บ</h2>
-    <p class="hint">รหัสรังที่รูปสวยที่สุดจะขึ้นเป็นรูปใหญ่ในหน้าแรก · เว้นว่าง = ใช้โลโก้</p>
-    <div class="flex flex-wrap items-end gap-3">
-      {hero && <a href={`/img/${hero.key}`} data-zoom data-caption={`รูปหน้าแรก: รัง ${hero.code}`} aria-label={`ดูรูปรัง ${hero.code} ขยาย`} target="_blank" rel="noopener"><img src={thumbUrl(`/img/${hero.key}`)} alt={`รูปรัง ${hero.code} ที่ใช้อยู่`} width="96" height="72" class="h-[72px] w-24 rounded-xl bg-palm-50 object-cover" /></a>}
-      <div class="min-w-40 flex-1">
-        <label class="label" for="heroHive">รหัสรัง</label>
-        <input class="field" id="heroHive" name="heroHive" autocomplete="off" placeholder="เช่น A25" value={errorWhere === 'hero' ? (values.heroHive ?? '') : settings.heroHive} />
-        {err('heroHive', 'hero') && <p class="error">{err('heroHive', 'hero')}</p>}
-      </div>
-      <button class="btn-primary" type="submit">บันทึกรูปหน้าแรก</button>
-    </div>
-  </form>
-  <section class="card space-y-3 scroll-mt-20" id="home-video" aria-labelledby="home-video-h">
-    <h2 id="home-video-h" class="text-lg font-semibold"><Icon name="video" class="inline-block size-[1.15em] align-[-0.2em]" /> วิดีโอแนะนำฟาร์ม (หน้าแรก)</h2>
-    <p class="hint">วิดีโอจะขึ้นข้าง "เรื่องราวของฟาร์ม" ในหน้าแรก (เล่นอัตโนมัติไม่มีเสียง)</p>
-    {settings.homeVideo?.key && <video class="block w-full max-h-[60svh] rounded-2xl bg-black" controls playsinline preload="metadata" src={`/video/${settings.homeVideo.key}`} aria-label="วิดีโอแนะนำฟาร์ม"></video>}
-    {settings.homeVideo?.youtubeId && <p>▶ <a class="text-palm-700 underline" href={`https://www.youtube.com/watch?v=${settings.homeVideo.youtubeId}`} target="_blank" rel="noopener noreferrer">https://www.youtube.com/watch?v={settings.homeVideo.youtubeId}</a></p>}
-    {!settings.homeVideo && <p class="text-muted">ยังไม่มีวิดีโอ — หน้าแรกจะไม่แสดงส่วนวิดีโอ</p>}
-    <VideoUploader id="home-video-file" action="/admin/settings/video" />
-    <details open={!!settings.homeVideo?.youtubeId || errorWhere === 'homeVideo'}>
-      <summary class="min-h-11 cursor-pointer py-2 font-medium">หรือวางลิงก์ YouTube แทน</summary>
-      <form method="post" class="mt-2 space-y-3">
-        <input type="hidden" name="intent" value="homeVideo" />
-        <div>
-          <label class="label" for="home-youtube">ลิงก์ YouTube</label>
-          <input class="field" id="home-youtube" name="youtube" inputmode="url" placeholder="https://youtu.be/…" value={errorWhere === 'homeVideo' ? (values.youtube ?? '') : settings.homeVideo?.youtubeId ? `https://www.youtube.com/watch?v=${settings.homeVideo.youtubeId}` : ''} />
-          {err('youtube', 'homeVideo') && <p class="error">{err('youtube', 'homeVideo')}</p>}
+    <form method="post" class="card space-y-3 scroll-mt-20" id="hero">
+      <input type="hidden" name="intent" value="hero" />
+      <input type="hidden" name="version" value={version} />
+      <h2 class="text-lg font-semibold">รูปหัวหน้าแรกของเว็บ</h2>
+      <p class="hint">รหัสรังที่รูปสวยที่สุดจะขึ้นเป็นรูปใหญ่ในหน้าแรก · เว้นว่าง = ใช้โลโก้</p>
+      <div class="flex flex-wrap items-end gap-3">
+        {hero && (
+          <a
+            href={`/img/${hero.key}`}
+            data-zoom
+            data-caption={`รูปหน้าแรก: รัง ${hero.code}`}
+            aria-label={`ดูรูปรัง ${hero.code} ขยาย`}
+            target="_blank"
+            rel="noopener"
+          >
+            <img
+              src={thumbUrl(`/img/${hero.key}`)}
+              alt={`รูปรัง ${hero.code} ที่ใช้อยู่`}
+              width="96"
+              height="72"
+              class="h-[72px] w-24 rounded-xl bg-palm-50 object-cover"
+            />
+          </a>
+        )}
+        <div class="min-w-40 flex-1">
+          <label class="label" for="heroHive">
+            รหัสรัง
+          </label>
+          <input
+            class="field"
+            id="heroHive"
+            name="heroHive"
+            autocomplete="off"
+            placeholder="เช่น A25"
+            value={errorWhere === 'hero' ? (values.heroHive ?? '') : settings.heroHive}
+          />
+          {err('heroHive', 'hero') && <p class="error">{err('heroHive', 'hero')}</p>}
         </div>
-        <button class="btn-primary w-full" type="submit">บันทึกลิงก์ YouTube</button>
-      </form>
-    </details>
-    {settings.homeVideo && (
-      <form method="post" data-confirm="เอาวิดีโอหน้าแรกออกหรือไม่?">
-        <input type="hidden" name="intent" value="homeVideo" /><input type="hidden" name="youtube" value="" />
-        <button class="btn-ghost w-full" type="submit">เอาวิดีโอออกจากหน้าแรก</button>
-      </form>
-    )}
-  </section>
+        <button class="btn-primary" type="submit">
+          บันทึกรูปหน้าแรก
+        </button>
+      </div>
+    </form>
+    <section class="card space-y-3 scroll-mt-20" id="home-video" aria-labelledby="home-video-h">
+      <h2 id="home-video-h" class="text-lg font-semibold">
+        <Icon name="video" class="inline-block size-[1.15em] align-[-0.2em]" /> วิดีโอแนะนำฟาร์ม (หน้าแรก)
+      </h2>
+      <p class="hint">วิดีโอจะขึ้นข้าง "เรื่องราวของฟาร์ม" ในหน้าแรก (เล่นอัตโนมัติไม่มีเสียง)</p>
+      {settings.homeVideo?.key && (
+        <video
+          class="block w-full max-h-[60svh] rounded-2xl bg-black"
+          controls
+          playsinline
+          preload="metadata"
+          src={`/video/${settings.homeVideo.key}`}
+          aria-label="วิดีโอแนะนำฟาร์ม"
+        ></video>
+      )}
+      {settings.homeVideo?.youtubeId && (
+        <p>
+          ▶{' '}
+          <a class="text-palm-700 underline" href={`https://www.youtube.com/watch?v=${settings.homeVideo.youtubeId}`} target="_blank" rel="noopener noreferrer">
+            https://www.youtube.com/watch?v={settings.homeVideo.youtubeId}
+          </a>
+        </p>
+      )}
+      {!settings.homeVideo && <p class="text-muted">ยังไม่มีวิดีโอ — หน้าแรกจะไม่แสดงส่วนวิดีโอ</p>}
+      <VideoUploader id="home-video-file" action="/admin/settings/video" />
+      <details open={!!settings.homeVideo?.youtubeId || errorWhere === 'homeVideo'}>
+        <summary class="min-h-11 cursor-pointer py-2 font-medium">หรือวางลิงก์ YouTube แทน</summary>
+        <form method="post" class="mt-2 space-y-3">
+          <input type="hidden" name="intent" value="homeVideo" />
+          <div>
+            <label class="label" for="home-youtube">
+              ลิงก์ YouTube
+            </label>
+            <input
+              class="field"
+              id="home-youtube"
+              name="youtube"
+              inputmode="url"
+              placeholder="https://youtu.be/…"
+              value={
+                errorWhere === 'homeVideo'
+                  ? (values.youtube ?? '')
+                  : settings.homeVideo?.youtubeId
+                    ? `https://www.youtube.com/watch?v=${settings.homeVideo.youtubeId}`
+                    : ''
+              }
+            />
+            {err('youtube', 'homeVideo') && <p class="error">{err('youtube', 'homeVideo')}</p>}
+          </div>
+          <button class="btn-primary w-full" type="submit">
+            บันทึกลิงก์ YouTube
+          </button>
+        </form>
+      </details>
+      {settings.homeVideo && (
+        <form method="post" data-confirm="เอาวิดีโอหน้าแรกออกหรือไม่?">
+          <input type="hidden" name="intent" value="homeVideo" />
+          <input type="hidden" name="youtube" value="" />
+          <button class="btn-ghost w-full" type="submit">
+            เอาวิดีโอออกจากหน้าแรก
+          </button>
+        </form>
+      )}
+    </section>
   </div>
 
   <section id="courses" aria-labelledby="courses-h" class="mt-8">
-    <h2 id="courses-h" class="text-lg font-semibold">หลักสูตรอบรม: ราคาและระยะเวลา</h2>
+    <h2 id="courses-h" class="text-lg font-semibold">
+      หลักสูตรอบรม: ราคาและระยะเวลา
+    </h2>
     {courses.some((x) => x.eff.priceIsSample) && <p class="hint mb-3">ติ๊ก "ยืนยัน" เมื่อเป็นราคาจริงแล้ว ป้าย "ราคาตัวอย่าง" จะหายไป</p>}
     <ul class="space-y-4">
       {courses.map((x) => {
@@ -138,17 +233,55 @@ const settingsTabs = [
         return (
           <li class="card" id={`c-${x.slug}`}>
             <form method="post" class="space-y-3">
-              <input type="hidden" name="intent" value="course" /><input type="hidden" name="version" value={version} /><input type="hidden" name="slug" value={x.slug} />
+              <input type="hidden" name="intent" value="course" />
+              <input type="hidden" name="version" value={version} />
+              <input type="hidden" name="slug" value={x.slug} />
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-semibold">{x.title}</h3>
-                <p class="text-sm text-muted">บนเว็บตอนนี้: {formatPrice(x.eff.priceThb)} · {x.eff.duration} {x.eff.priceIsSample && <SampleBadge />}</p>
+                <p class="text-sm text-muted">
+                  บนเว็บตอนนี้: {formatPrice(x.eff.priceThb)} · {x.eff.duration} {x.eff.priceIsSample && <SampleBadge />}
+                </p>
               </div>
               <div class="grid gap-3 sm:grid-cols-2">
-                <div><label class="label" for={`p-${x.slug}`}>ค่าอบรม (บาท)</label><input class="field" id={`p-${x.slug}`} name="priceThb" type="number" inputmode="numeric" min="1" required value={mine ? (values.priceThb ?? '') : x.eff.priceThb} />{err('priceThb', w) && <p class="error">{err('priceThb', w)}</p>}</div>
-                <div><label class="label" for={`d-${x.slug}`}>ระยะเวลา</label><input class="field" id={`d-${x.slug}`} name="duration" required maxlength="40" value={mine ? (values.duration ?? '') : x.eff.duration} placeholder="เช่น 1 วัน" />{err('duration', w) && <p class="error">{err('duration', w)}</p>}</div>
+                <div>
+                  <label class="label" for={`p-${x.slug}`}>
+                    ค่าอบรม (บาท)
+                  </label>
+                  <input
+                    class="field"
+                    id={`p-${x.slug}`}
+                    name="priceThb"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    required
+                    value={mine ? (values.priceThb ?? '') : x.eff.priceThb}
+                  />
+                  {err('priceThb', w) && <p class="error">{err('priceThb', w)}</p>}
+                </div>
+                <div>
+                  <label class="label" for={`d-${x.slug}`}>
+                    ระยะเวลา
+                  </label>
+                  <input
+                    class="field"
+                    id={`d-${x.slug}`}
+                    name="duration"
+                    required
+                    maxlength="40"
+                    value={mine ? (values.duration ?? '') : x.eff.duration}
+                    placeholder="เช่น 1 วัน"
+                  />
+                  {err('duration', w) && <p class="error">{err('duration', w)}</p>}
+                </div>
               </div>
-              <label class="flex min-h-11 items-center gap-2"><input class="size-5 accent-palm-600" type="checkbox" name="confirmed" checked={mine ? values.confirmed === 'on' : !x.eff.priceIsSample} /> ยืนยันว่าเป็นค่าจริงแล้ว</label>
-              <button class="btn-primary" type="submit">บันทึก</button>
+              <label class="flex min-h-11 items-center gap-2">
+                <input class="size-5 accent-palm-600" type="checkbox" name="confirmed" checked={mine ? values.confirmed === 'on' : !x.eff.priceIsSample} />{' '}
+                ยืนยันว่าเป็นค่าจริงแล้ว
+              </label>
+              <button class="btn-primary" type="submit">
+                บันทึก
+              </button>
             </form>
           </li>
         );

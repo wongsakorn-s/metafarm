@@ -13,12 +13,32 @@ export interface ParsedDate {
 }
 
 const THAI_MONTHS: Record<string, number> = {
-  มค: 1, กพ: 2, มีค: 3, เมย: 4, พค: 5, มิย: 6,
-  กค: 7, สค: 8, กย: 9, ตค: 10, พย: 11, ธค: 12,
+  มค: 1,
+  กพ: 2,
+  มีค: 3,
+  เมย: 4,
+  พค: 5,
+  มิย: 6,
+  กค: 7,
+  สค: 8,
+  กย: 9,
+  ตค: 10,
+  พย: 11,
+  ธค: 12,
 };
 const EN_MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
 };
 
 // เดือนไทยอาจมีจุดหรือไม่มี เช่น "ส.ค." / "สค." / "สค"

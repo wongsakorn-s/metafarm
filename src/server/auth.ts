@@ -100,7 +100,10 @@ export async function changePassword(
 
   const keepHash = currentToken ? await sha256Hex(currentToken) : '';
   await db.batch([
-    db.update(users).set({ passwordHash: await hashPassword(input.next), mustChangePassword: false, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(users.id, user.id)),
+    db
+      .update(users)
+      .set({ passwordHash: await hashPassword(input.next), mustChangePassword: false, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` })
+      .where(eq(users.id, user.id)),
     db.delete(sessions).where(and(eq(sessions.userId, user.id), sql`${sessions.tokenHash} != ${keepHash}`)),
     db.delete(loginAttempts).where(eq(loginAttempts.keyHash, key)),
     db.insert(auditLogs).values({ userId: user.id, action: 'user.password_change', entity: 'user', entityId: user.id }),
@@ -115,7 +118,10 @@ export async function changeName(db: Db, user: SessionUser, name: string): Promi
   if (next.length > 60) return { ok: false, error: 'ยาวเกิน 60 ตัวอักษร' };
   if (next === user.name) return { ok: true };
   await db.batch([
-    db.update(users).set({ name: next, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(users.id, user.id)),
+    db
+      .update(users)
+      .set({ name: next, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` })
+      .where(eq(users.id, user.id)),
     db.insert(auditLogs).values({ userId: user.id, action: 'user.name_change', entity: 'user', entityId: user.id, diff: { from: user.name, to: next } }),
   ]);
   return { ok: true };
@@ -177,10 +183,12 @@ async function failureCounts(db: Db, keyHashes: string[]): Promise<Map<string, n
 export async function emailFailures(db: Db, emails: string[]): Promise<Map<string, { n: number; locked: boolean }>> {
   const hashes = await Promise.all(emails.map((e) => sha256Hex(throttleKeys(e, '').email)));
   const counts = await failureCounts(db, hashes);
-  return new Map(emails.map((e, i) => {
-    const n = counts.get(hashes[i]!) ?? 0;
-    return [e, { n, locked: n >= LIMITS.email }];
-  }));
+  return new Map(
+    emails.map((e, i) => {
+      const n = counts.get(hashes[i]!) ?? 0;
+      return [e, { n, locked: n >= LIMITS.email }];
+    }),
+  );
 }
 
 /** ปลดล็อกรายอีเมล (เจ้าของกดให้พนักงานที่ถูกล็อก) — ตัวนับราย IP ยังอยู่ */

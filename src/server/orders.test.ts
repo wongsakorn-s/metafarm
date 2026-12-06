@@ -1,6 +1,17 @@
 // ออเดอร์บนฐานข้อมูล D1 จริง (ชั่วคราว): สต็อก รัง และการกดพร้อมกันจากสองเครื่อง
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cancelOrder, createOrder, fulfillOrder, getCustomer, getOrder, listCustomers, orderFormOptions, payOrder, updateCustomer, updateOrderNote } from './orders.ts';
+import {
+  cancelOrder,
+  createOrder,
+  fulfillOrder,
+  getCustomer,
+  getOrder,
+  listCustomers,
+  orderFormOptions,
+  payOrder,
+  updateCustomer,
+  updateOrderNote,
+} from './orders.ts';
 import { saleSeen } from '../lib/orders.ts';
 import { changeStatus, updateSale } from './hives.ts';
 import { testDb } from './test-d1.ts';
@@ -30,9 +41,19 @@ async function fixture() {
 
 const order = (f: { variantId: number; hiveId: number }, extra: { paidNow?: boolean; idem?: string; hive?: boolean } = {}) =>
   createOrder(t.db, t.owner, {
-    customerMode: 'existing', customerId: 1, channel: 'facebook', orderedOn: TODAY, shipMethod: 'pickup', shipFee: 0,
-    paidNow: extra.paidNow ?? false, payMethod: extra.paidNow ? 'transfer' : undefined, idem: extra.idem ?? `idem-${++seq}-xxxx`,
-    items: [{ kind: 'variant', id: f.variantId, qty: 2, unitPrice: 250 }, ...(extra.hive === false ? [] : [{ kind: 'hive' as const, id: f.hiveId, qty: 1, unitPrice: 1700 }])],
+    customerMode: 'existing',
+    customerId: 1,
+    channel: 'facebook',
+    orderedOn: TODAY,
+    shipMethod: 'pickup',
+    shipFee: 0,
+    paidNow: extra.paidNow ?? false,
+    payMethod: extra.paidNow ? 'transfer' : undefined,
+    idem: extra.idem ?? `idem-${++seq}-xxxx`,
+    items: [
+      { kind: 'variant', id: f.variantId, qty: 2, unitPrice: 250 },
+      ...(extra.hive === false ? [] : [{ kind: 'hive' as const, id: f.hiveId, qty: 1, unitPrice: 1700 }]),
+    ],
   } as never);
 
 const state = async (f: { variantId: number; hiveId: number }, code: string) => {
@@ -135,7 +156,9 @@ describe('รังในออเดอร์', () => {
   it('รังล่มระหว่างรอชำระ: บันทึกได้ → ชำระไม่ได้ → ยกเลิกแล้วรังยังเป็น "ล่ม"', async () => {
     const f = await fixture();
     const code = ((await order(f)) as { code: string }).code;
-    expect((await changeStatus(t.db, t.staff, await hiveOf(f.hiveId), { status: 'collapsed', occurredOn: TODAY, collapseReason: 'มดกิน' } as never)).ok).toBe(true);
+    expect((await changeStatus(t.db, t.staff, await hiveOf(f.hiveId), { status: 'collapsed', occurredOn: TODAY, collapseReason: 'มดกิน' } as never)).ok).toBe(
+      true,
+    );
     expect(await payOrder(t.db, t.owner, code, paid)).toMatchObject({ ok: false, error: expect.stringContaining('ล่ม') });
     expect(await state(f, code)).toMatchObject({ status: 'awaiting_payment', stock: 7 });
     expect((await cancelOrder(t.db, t.owner, code, TODAY)).ok).toBe(true);
@@ -164,23 +187,37 @@ describe('ข้อมูลเดิมก่อน migration 0013 (hive_holds)
   it('จองรังของออเดอร์ที่ยังไม่ยกเลิก · ยกเลิกแล้วคืนเฉพาะรังที่ออเดอร์ขายจริง', async () => {
     const old = await testDb({ until: '0013' });
     try {
-      const sold = (code: string) => `INSERT INTO hive_events (hive_id, type, occurred_on, from_status, to_status, note) VALUES (?, 'status_change', '2026-10-01', 'active', 'sold', ${code ? `'ขายตามออเดอร์ ${code}'` : 'NULL'})`;
+      const sold = (code: string) =>
+        `INSERT INTO hive_events (hive_id, type, occurred_on, from_status, to_status, note) VALUES (?, 'status_change', '2026-10-01', 'active', 'sold', ${code ? `'ขายตามออเดอร์ ${code}'` : 'NULL'})`;
       await old.d1.batch([
-        old.d1.prepare(`INSERT INTO hives (id, code, species_id, status) VALUES (1, 'A1', 1, 'sold'), (2, 'A2', 1, 'active'), (3, 'A3', 1, 'sold'), (4, 'A4', 1, 'active')`),
-        old.d1.prepare(`INSERT INTO orders (id, code, ordered_on, status, stock_applied) VALUES (1, 'S2569-001', '2026-10-01', 'paid', 1), (2, 'S2569-002', '2026-10-01', 'awaiting_payment', 0), (3, 'S2569-003', '2026-10-01', 'paid', 1), (4, 'S2569-004', '2026-10-01', 'cancelled', 0)`),
-        old.d1.prepare(`INSERT INTO order_items (order_id, kind, hive_id, label, qty, unit_price, prev_for_sale) VALUES (1, 'hive', 1, 'A1', 1, 1700, 1), (2, 'hive', 2, 'A2', 1, 1700, 1), (3, 'hive', 3, 'A3', 1, 1700, 0), (4, 'hive', 4, 'A4', 1, 1700, 0)`),
+        old.d1.prepare(
+          `INSERT INTO hives (id, code, species_id, status) VALUES (1, 'A1', 1, 'sold'), (2, 'A2', 1, 'active'), (3, 'A3', 1, 'sold'), (4, 'A4', 1, 'active')`,
+        ),
+        old.d1.prepare(
+          `INSERT INTO orders (id, code, ordered_on, status, stock_applied) VALUES (1, 'S2569-001', '2026-10-01', 'paid', 1), (2, 'S2569-002', '2026-10-01', 'awaiting_payment', 0), (3, 'S2569-003', '2026-10-01', 'paid', 1), (4, 'S2569-004', '2026-10-01', 'cancelled', 0)`,
+        ),
+        old.d1.prepare(
+          `INSERT INTO order_items (order_id, kind, hive_id, label, qty, unit_price, prev_for_sale) VALUES (1, 'hive', 1, 'A1', 1, 1700, 1), (2, 'hive', 2, 'A2', 1, 1700, 1), (3, 'hive', 3, 'A3', 1, 1700, 0), (4, 'hive', 4, 'A4', 1, 1700, 0)`,
+        ),
         old.d1.prepare(sold('S2569-001')).bind(1),
         old.d1.prepare(sold('')).bind(3), // A3 ขายด้วยมือ (ไม่ใช่ตามออเดอร์ S2569-003)
       ]);
       await old.migrate();
       const holds = (await old.d1.prepare(`SELECT hive_id h, order_id o FROM hive_holds ORDER BY hive_id`).all<{ h: number; o: number }>()).results;
-      expect(holds).toEqual([{ h: 1, o: 1 }, { h: 2, o: 2 }, { h: 3, o: 3 }]);
+      expect(holds).toEqual([
+        { h: 1, o: 1 },
+        { h: 2, o: 2 },
+        { h: 3, o: 3 },
+      ]);
       const taken = (await old.d1.prepare(`SELECT hive_id h, stock_taken s FROM order_items ORDER BY hive_id`).all<{ h: number; s: number }>()).results;
       expect(taken.map((r) => r.s)).toEqual([1, 0, 0, 0]);
       await cancelOrder(old.db, old.owner, 'S2569-003', TODAY);
       await cancelOrder(old.db, old.owner, 'S2569-001', TODAY);
       const st = (await old.d1.prepare(`SELECT code, status FROM hives WHERE id IN (1, 3) ORDER BY id`).all<{ code: string; status: string }>()).results;
-      expect(st).toEqual([{ code: 'A1', status: 'active' }, { code: 'A3', status: 'sold' }]);
+      expect(st).toEqual([
+        { code: 'A1', status: 'active' },
+        { code: 'A3', status: 'sold' },
+      ]);
     } finally {
       await old.close();
     }
@@ -192,7 +229,9 @@ describe('ข้อมูลเปลี่ยนระหว่างตรว�
     const f = await fixture();
     const code = ((await order(f)) as { code: string }).code;
     // จำลองอีกเครื่อง: รังกลายเป็น "ล่ม" หลังจากที่ applyPaid ตรวจไปแล้ว แต่ก่อน batch ชำระทำงาน (คำสั่งแรกของ batch = once key)
-    await t.d1.prepare(`CREATE TRIGGER collapse_mid_pay BEFORE INSERT ON once_keys BEGIN UPDATE hives SET status = 'collapsed' WHERE id = ${f.hiveId}; END`).run();
+    await t.d1
+      .prepare(`CREATE TRIGGER collapse_mid_pay BEFORE INSERT ON once_keys BEGIN UPDATE hives SET status = 'collapsed' WHERE id = ${f.hiveId}; END`)
+      .run();
     const r = await payOrder(t.db, t.owner, code, paid);
     await t.d1.prepare(`DROP TRIGGER collapse_mid_pay`).run();
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining('สถานะรังเพิ่งถูกเปลี่ยน') });
@@ -204,7 +243,9 @@ describe('ข้อมูลเปลี่ยนระหว่างตรว�
   it('เปลี่ยนสถานะจากค่าที่อ่านไว้นานแล้ว (อีกเครื่องเปลี่ยนไปก่อน) → ไม่เขียนทับ', async () => {
     const f = await fixture();
     const stale = await hiveOf(f.hiveId);
-    expect((await changeStatus(t.db, t.staff, await hiveOf(f.hiveId), { status: 'collapsed', occurredOn: TODAY, idem: `a-${f.hiveId}-xxxxxx` } as never)).ok).toBe(true);
+    expect(
+      (await changeStatus(t.db, t.staff, await hiveOf(f.hiveId), { status: 'collapsed', occurredOn: TODAY, idem: `a-${f.hiveId}-xxxxxx` } as never)).ok,
+    ).toBe(true);
     const r = await changeStatus(t.db, t.owner, stale, { status: 'sold', occurredOn: TODAY, soldPrice: 1500, idem: `b-${f.hiveId}-xxxxxx` } as never);
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining('สถานะรังเพิ่งถูกเปลี่ยน') });
     expect((await hiveOf(f.hiveId)).status).toBe('collapsed');
@@ -225,7 +266,10 @@ describe('ข้อมูลเปลี่ยนระหว่างตรว�
     await t.d1.prepare(`UPDATE hives SET for_sale = 0 WHERE id = ?`).bind(f.hiveId).run();
     const before = await hiveOf(f.hiveId);
     await changeStatus(t.db, t.staff, await hiveOf(f.hiveId), { status: 'collapsed', occurredOn: TODAY, collapseReason: 'มด' } as never);
-    expect(await updateSale(t.db, t.owner, before, { forSale: true, salePrice: 1500 })).toMatchObject({ ok: false, error: expect.stringContaining('เพิ่งถูกจอง') });
+    expect(await updateSale(t.db, t.owner, before, { forSale: true, salePrice: 1500 })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('เพิ่งถูกจอง'),
+    });
     expect((await hiveOf(f.hiveId)).forSale).toBe(false);
   });
 
@@ -233,7 +277,10 @@ describe('ข้อมูลเปลี่ยนระหว่างตรว�
     const f = await fixture();
     await t.d1.prepare(`UPDATE hives SET for_sale = 0 WHERE id = ?`).bind(f.hiveId).run();
     // hold ที่ชี้ไปออเดอร์ "ยกเลิก" → holdBlocks ปล่อยผ่าน (จำลองการตรวจที่อ่านค่าก่อนอีกเครื่องจอง) แต่แถว hold มีอยู่ตอน batch
-    const o = await t.d1.prepare(`INSERT INTO orders (code, ordered_on, status) VALUES (?, ?, 'cancelled') RETURNING id`).bind(`S2569-9${f.hiveId}`, TODAY).first<{ id: number }>();
+    const o = await t.d1
+      .prepare(`INSERT INTO orders (code, ordered_on, status) VALUES (?, ?, 'cancelled') RETURNING id`)
+      .bind(`S2569-9${f.hiveId}`, TODAY)
+      .first<{ id: number }>();
     await t.d1.prepare(`INSERT INTO hive_holds (hive_id, order_id) VALUES (?, ?)`).bind(f.hiveId, o!.id).run();
     expect(await updateSale(t.db, t.owner, await hiveOf(f.hiveId), { forSale: true, salePrice: 1500 })).toMatchObject({ ok: false });
     expect((await hiveOf(f.hiveId)).forSale).toBe(false);
@@ -243,8 +290,18 @@ describe('ข้อมูลเปลี่ยนระหว่างตรว�
 describe('ลูกค้าใหม่ในฟอร์มออเดอร์', () => {
   const newCustomerOrder = (f: { variantId: number; hiveId: number }, name: string) =>
     createOrder(t.db, t.owner, {
-      customerMode: 'new', customer: { name, phone: '0812345678' }, channel: 'line', orderedOn: TODAY, shipMethod: 'pickup', shipFee: 0,
-      paidNow: false, idem: `cust-${++seq}-xxxx`, items: [{ kind: 'variant', id: f.variantId, qty: 1, unitPrice: 250 }, { kind: 'hive', id: f.hiveId, qty: 1, unitPrice: 1700 }],
+      customerMode: 'new',
+      customer: { name, phone: '0812345678' },
+      channel: 'line',
+      orderedOn: TODAY,
+      shipMethod: 'pickup',
+      shipFee: 0,
+      paidNow: false,
+      idem: `cust-${++seq}-xxxx`,
+      items: [
+        { kind: 'variant', id: f.variantId, qty: 1, unitPrice: 250 },
+        { kind: 'hive', id: f.hiveId, qty: 1, unitPrice: 1700 },
+      ],
     } as never);
   const countNamed = async (name: string) => (await t.d1.prepare(`SELECT count(*) n FROM customers WHERE name = ?`).bind(name).first<{ n: number }>())!.n;
 
@@ -277,10 +334,19 @@ describe('ยอดลูกค้า = เหมือนรายงาน (�
   it('ออเดอร์ที่ยังไม่จ่ายและค่าส่งไม่นับ', async () => {
     await t.d1.prepare(`INSERT INTO customers (id, name) VALUES (50, 'คุณยอดตรง')`).run();
     const f = await fixture();
-    const mk = (paidNow: boolean, shipFee: number) => createOrder(t.db, t.owner, {
-      customerMode: 'existing', customerId: 50, channel: 'line', orderedOn: TODAY, shipMethod: 'post', shipFee,
-      paidNow, payMethod: paidNow ? 'transfer' : undefined, idem: `sum-${++seq}-xxxx`, items: [{ kind: 'variant', id: f.variantId, qty: 2, unitPrice: 250 }],
-    } as never);
+    const mk = (paidNow: boolean, shipFee: number) =>
+      createOrder(t.db, t.owner, {
+        customerMode: 'existing',
+        customerId: 50,
+        channel: 'line',
+        orderedOn: TODAY,
+        shipMethod: 'post',
+        shipFee,
+        paidNow,
+        payMethod: paidNow ? 'transfer' : undefined,
+        idem: `sum-${++seq}-xxxx`,
+        items: [{ kind: 'variant', id: f.variantId, qty: 2, unitPrice: 250 }],
+      } as never);
     await mk(true, 50); // ชำระแล้ว 500 + ค่าส่ง 50
     await mk(false, 0); // ยังไม่จ่าย 500
     const row = (await listCustomers(t.db, 'คุณยอดตรง'))[0]!;
@@ -325,7 +391,10 @@ describe('วันที่ต้องเรียงกัน', () => {
   it('วันที่ชำระก่อนวันสั่ง → ไม่รับ (รายงานจะนับผิดปี) · วันส่งก่อนวันชำระ → ไม่รับ', async () => {
     const f = await fixture();
     const code = ((await order(f, { hive: false })) as { code: string }).code;
-    expect(await payOrder(t.db, t.owner, code, { paidOn: '2026-10-01', payMethod: 'transfer' })).toMatchObject({ ok: false, error: expect.stringContaining('ก่อนวันที่สั่งซื้อ') });
+    expect(await payOrder(t.db, t.owner, code, { paidOn: '2026-10-01', payMethod: 'transfer' })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('ก่อนวันที่สั่งซื้อ'),
+    });
     expect((await payOrder(t.db, t.owner, code, paid)).ok).toBe(true);
     expect(await fulfillOrder(t.db, t.owner, code, { fulfilledOn: '2026-10-08' })).toMatchObject({ ok: false, error: expect.stringContaining('ก่อนวันที่ชำระ') });
   });

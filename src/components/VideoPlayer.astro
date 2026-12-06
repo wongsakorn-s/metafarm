@@ -4,7 +4,14 @@ import type { PublicVideo } from '../server/public.ts';
 import { posterKeyOf } from '../lib/video.ts';
 
 /** ambient = เล่นเองแบบไม่มีเสียง วนซ้ำ ไม่มีแถบควบคุม มีปุ่มเปิด/ปิดเสียงปุ่มเดียว (ใช้กับวิดีโอแนะนำหน้าแรก; YouTube ใช้แบบปกติ) */
-interface Props { video: PublicVideo; title: string; class?: string; ambient?: boolean; fill?: boolean; poster?: string }
+interface Props {
+  video: PublicVideo;
+  title: string;
+  class?: string;
+  ambient?: boolean;
+  fill?: boolean;
+  poster?: string;
+}
 const { video, title, class: cls = '', ambient = false, fill = false, poster } = Astro.props;
 // poster === '' = หน้าเรียกรู้แล้วว่าไม่มีภาพปก → ไม่ขอไฟล์ที่ไม่มี (ไม่งั้นเกิด 404 ใน console)
 const resolvedPoster = poster === '' ? undefined : poster || (video.key ? `/video/${posterKeyOf(video.key)}` : undefined);
@@ -12,40 +19,122 @@ const resolvedPoster = poster === '' ? undefined : poster || (video.key ? `/vide
 
 {video.key && ambient ? (
   <div class:list={['relative', fill && 'lg:absolute lg:inset-0']} data-ambient>
-    <video class={['block w-full max-h-[75svh] rounded-2xl bg-black', fill && 'lg:size-full lg:max-h-none lg:object-contain', cls].filter(Boolean).join(' ')} muted loop playsinline preload="metadata" poster={resolvedPoster} aria-label={title}>
+    <video
+      class={['block w-full max-h-[75svh] rounded-2xl bg-black', fill && 'lg:size-full lg:max-h-none lg:object-contain', cls].filter(Boolean).join(' ')}
+      muted
+      loop
+      playsinline
+      preload="metadata"
+      poster={resolvedPoster}
+      aria-label={title}
+    >
       <source src={`/video/${video.key}`} type="video/mp4" />
     </video>
-    <button type="button" data-sound aria-pressed="false" aria-label="เปิดเสียงวิดีโอ" class="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-      <svg data-off xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="m22 9-6 6M16 9l6 6" /></svg>
-      <svg data-on xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="hidden size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
+    <button
+      type="button"
+      data-sound
+      aria-pressed="false"
+      aria-label="เปิดเสียงวิดีโอ"
+      class="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+    >
+      <svg
+        data-off
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        class="size-6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        <path d="m22 9-6 6M16 9l6 6" />
+      </svg>
+      <svg
+        data-on
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        class="hidden size-6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+      </svg>
     </button>
   </div>
 ) : video.key ? (
   // วิดีโอไฟล์: คงสัดส่วนจริงของคลิป (แนวตั้ง/จัตุรัสไม่โดนบีบหรือมีแถบดำใหญ่) แต่ไม่สูงเกินจอ
   <div class:list={['relative flex items-center justify-center bg-black', fill ? 'size-full' : 'w-full max-h-[75svh] rounded-2xl overflow-hidden', cls]}>
-    <video class={['block size-full object-contain bg-black', !fill && 'rounded-2xl'].filter(Boolean).join(' ')} controls playsinline preload="metadata" poster={resolvedPoster} aria-label={title}>
+    <video
+      class={['block size-full object-contain bg-black', !fill && 'rounded-2xl'].filter(Boolean).join(' ')}
+      controls
+      playsinline
+      preload="metadata"
+      poster={resolvedPoster}
+      aria-label={title}
+    >
       <source src={`/video/${video.key}`} type="video/mp4" />
       เบราว์เซอร์นี้เล่นวิดีโอไม่ได้
     </video>
   </div>
 ) : (
   <div class:list={['overflow-hidden bg-black', fill ? 'size-full' : 'aspect-video rounded-2xl', cls]}>
-    <iframe class="size-full" src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}`} title={title} loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <iframe
+      class="size-full"
+      src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}`}
+      title={title}
+      loading="lazy"
+      allow="encrypted-media; picture-in-picture"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
   </div>
 )}
-{video.youtubeId && !fill && <p class="hint"><a class="underline" href={`https://www.youtube.com/watch?v=${video.youtubeId}`} target="_blank" rel="noopener noreferrer">เปิดใน YouTube</a></p>}
+{video.youtubeId && !fill && (
+  <p class="hint">
+    <a class="underline" href={`https://www.youtube.com/watch?v=${video.youtubeId}`} target="_blank" rel="noopener noreferrer">
+      เปิดใน YouTube
+    </a>
+  </p>
+)}
 
 <script>
   // วิดีโอเล่นเอง (ไม่มีเสียง): เล่นเฉพาะตอนเห็นบนจอ · แตะที่ภาพเพื่อหยุด/เล่น · ถ้าเบราว์เซอร์ห้ามเล่นเอง หรือผู้ใช้ตั้งลดการเคลื่อนไหว → แสดงแถบควบคุมปกติแทน
   for (const box of document.querySelectorAll<HTMLElement>('[data-ambient]')) {
     const v = box.querySelector('video')!;
     const btn = box.querySelector<HTMLButtonElement>('[data-sound]')!;
-    const showControls = () => { v.controls = true; v.removeAttribute('loop'); btn.hidden = true; };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.pause(); showControls(); continue; }
+    const showControls = () => {
+      v.controls = true;
+      v.removeAttribute('loop');
+      btn.hidden = true;
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      v.pause();
+      showControls();
+      continue;
+    }
     const play = () => v.play().catch(showControls);
-    new IntersectionObserver(([e]) => { if (userPaused) return; if (e!.isIntersecting) play(); else v.pause(); }, { threshold: 0.4 }).observe(v);
+    new IntersectionObserver(
+      ([e]) => {
+        if (userPaused) return;
+        if (e!.isIntersecting) play();
+        else v.pause();
+      },
+      { threshold: 0.4 },
+    ).observe(v);
     let userPaused = false;
-    v.addEventListener('click', () => { userPaused = !v.paused; if (v.paused) play(); else v.pause(); });
+    v.addEventListener('click', () => {
+      userPaused = !v.paused;
+      if (v.paused) play();
+      else v.pause();
+    });
     btn.addEventListener('click', () => {
       v.muted = !v.muted;
       btn.setAttribute('aria-pressed', String(!v.muted));

@@ -2,7 +2,9 @@
 // แถบย่อยของหมวด "ขาย": ออเดอร์ · ลูกค้า · สินค้าและราคา · รายงาน (มือถือเข้าจากแท็บล่าง "ขาย")
 import SubTabs from './SubTabs.astro';
 
-interface Props { active: 'orders' | 'customers' | 'products' | 'reports' }
+interface Props {
+  active: 'orders' | 'customers' | 'products' | 'reports';
+}
 const { active } = Astro.props;
 const tabs = [
   { key: 'orders', href: '/admin/orders', icon: 'receipt', short: 'ออเดอร์', label: 'ออเดอร์' },

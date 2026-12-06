@@ -22,12 +22,11 @@ if (Astro.request.method === 'POST') {
     if (r.ok) return Astro.redirect('/admin/account?done=name', 303);
     nameError = r.error;
   } else {
-    const r = await changePassword(
-      getDb(),
-      user,
-      Astro.cookies.get(SESSION_COOKIE)?.value,
-      { current: String(form.get('current') ?? ''), next: String(form.get('next') ?? ''), confirm: String(form.get('confirm') ?? '') },
-    );
+    const r = await changePassword(getDb(), user, Astro.cookies.get(SESSION_COOKIE)?.value, {
+      current: String(form.get('current') ?? ''),
+      next: String(form.get('next') ?? ''),
+      confirm: String(form.get('confirm') ?? ''),
+    });
     // เปลี่ยนรหัสชั่วคราวสำเร็จ → เข้าใช้งานได้เลย (ไปหน้าภาพรวม)
     if (r.ok) return Astro.redirect(user.mustChangePassword ? '/admin?welcome=1' : '/admin/account?done=password', 303);
     error = r.error;
@@ -38,31 +37,73 @@ if (Astro.request.method === 'POST') {
 <AdminLayout back={{ href: '/admin/more', label: 'เมนู' }} title="บัญชีของฉัน" active="account">
   <section class="card mb-5 max-w-xl">
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-      <dt class="text-muted">อีเมล</dt><dd>{user.email}</dd>
-      <dt class="text-muted">บทบาท</dt><dd>{roleLabel[user.role]}</dd>
+      <dt class="text-muted">อีเมล</dt>
+      <dd>{user.email}</dd>
+      <dt class="text-muted">บทบาท</dt>
+      <dd>{roleLabel[user.role]}</dd>
     </dl>
   </section>
 
   {user.mustChangePassword && (
-    <Notice tone="warn" class="mb-4 max-w-xl">ตอนนี้ใช้รหัสผ่านชั่วคราวอยู่ — ตั้งรหัสผ่านใหม่ของคุณเองก่อน แล้วจึงใช้งานหน้าอื่นได้ (ช่อง "รหัสผ่านเดิม" ใส่รหัสชั่วคราวที่ได้รับ)</Notice>
+    <Notice tone="warn" class="mb-4 max-w-xl">
+      ตอนนี้ใช้รหัสผ่านชั่วคราวอยู่ — ตั้งรหัสผ่านใหม่ของคุณเองก่อน แล้วจึงใช้งานหน้าอื่นได้ (ช่อง "รหัสผ่านเดิม" ใส่รหัสชั่วคราวที่ได้รับ)
+    </Notice>
   )}
-  {done === 'password' && <Notice tone="ok" class="mb-4 max-w-xl">เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่ล็อกอินอยู่ถูกออกจากระบบทั้งหมด</Notice>}
-  {done === 'name' && <Notice tone="ok" class="mb-4 max-w-xl">เปลี่ยนชื่อแล้ว</Notice>}
-  {error && <Notice tone="error" class="mb-4 max-w-xl">{error}</Notice>}
+  {done === 'password' && (
+    <Notice tone="ok" class="mb-4 max-w-xl">
+      เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่ล็อกอินอยู่ถูกออกจากระบบทั้งหมด
+    </Notice>
+  )}
+  {done === 'name' && (
+    <Notice tone="ok" class="mb-4 max-w-xl">
+      เปลี่ยนชื่อแล้ว
+    </Notice>
+  )}
+  {error && (
+    <Notice tone="error" class="mb-4 max-w-xl">
+      {error}
+    </Notice>
+  )}
 
   <form method="post" class="card mb-5 max-w-xl space-y-4">
     <h2 class="text-lg font-semibold">เปลี่ยนชื่อ</h2>
     <input type="hidden" name="intent" value="name" />
-    <div><label class="label" for="name">ชื่อที่แสดง</label><input class="field" id="name" name="name" maxlength="60" required value={nameValue} />{nameError && <p class="error">{nameError}</p>}</div>
-    <button class="btn-primary w-full" type="submit">บันทึกชื่อ</button>
+    <div>
+      <label class="label" for="name">
+        ชื่อที่แสดง
+      </label>
+      <input class="field" id="name" name="name" maxlength="60" required value={nameValue} />
+      {nameError && <p class="error">{nameError}</p>}
+    </div>
+    <button class="btn-primary w-full" type="submit">
+      บันทึกชื่อ
+    </button>
   </form>
 
   <form method="post" class="card max-w-xl space-y-4">
     <h2 class="text-lg font-semibold">เปลี่ยนรหัสผ่าน</h2>
     <input type="hidden" name="intent" value="password" />
-    <div><label class="label" for="current">รหัสผ่านเดิม</label><input class="field" id="current" name="current" type="password" autocomplete="current-password" required /></div>
-    <div><label class="label" for="next">รหัสผ่านใหม่</label><input class="field" id="next" name="next" type="password" autocomplete="new-password" minlength="10" required /><p class="hint">ยาวอย่างน้อย 10 ตัวอักษร (ประโยคยาว ๆ ที่จำง่ายปลอดภัยกว่ารหัสสั้น ๆ ที่ซับซ้อน)</p></div>
-    <div><label class="label" for="confirm">รหัสผ่านใหม่อีกครั้ง</label><input class="field" id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required /></div>
-    <button class="btn-primary w-full" type="submit">เปลี่ยนรหัสผ่าน</button>
+    <div>
+      <label class="label" for="current">
+        รหัสผ่านเดิม
+      </label>
+      <input class="field" id="current" name="current" type="password" autocomplete="current-password" required />
+    </div>
+    <div>
+      <label class="label" for="next">
+        รหัสผ่านใหม่
+      </label>
+      <input class="field" id="next" name="next" type="password" autocomplete="new-password" minlength="10" required />
+      <p class="hint">ยาวอย่างน้อย 10 ตัวอักษร (ประโยคยาว ๆ ที่จำง่ายปลอดภัยกว่ารหัสสั้น ๆ ที่ซับซ้อน)</p>
+    </div>
+    <div>
+      <label class="label" for="confirm">
+        รหัสผ่านใหม่อีกครั้ง
+      </label>
+      <input class="field" id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required />
+    </div>
+    <button class="btn-primary w-full" type="submit">
+      เปลี่ยนรหัสผ่าน
+    </button>
   </form>
 </AdminLayout>

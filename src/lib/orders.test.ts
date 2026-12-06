@@ -23,7 +23,10 @@ describe('สถานะ', () => {
 });
 
 describe('ยอดและข้อความสรุป', () => {
-  const items = [{ label: 'น้ำผึ้ง 50 มล.', qty: 2, unitPrice: 250 }, { label: 'รังสมบูรณ์ A25', qty: 1, unitPrice: 1590 }];
+  const items = [
+    { label: 'น้ำผึ้ง 50 มล.', qty: 2, unitPrice: 250 },
+    { label: 'รังสมบูรณ์ A25', qty: 1, unitPrice: 1590 },
+  ];
   it('ยอดรวม = สินค้า + ค่าส่ง', () => {
     expect(orderTotal(items, 60)).toBe(2150);
   });
@@ -42,11 +45,33 @@ describe('ยอดและข้อความสรุป', () => {
 
 describe('ฟอร์มออเดอร์', () => {
   it('อ่านรายการ: จำนวน 0/ว่างข้าม · รังที่ติ๊ก · ราคาผิดแจ้งที่ช่อง', () => {
-    const r = parseOrderItems({ qty_v1: '2', price_v1: '250', qty_v2: '0', price_v2: '550', qty_v3: '', hive_25: 'on', price_h25: '1590', hive_26: 'on', price_h26: 'abc' });
-    expect(r.items).toEqual([{ kind: 'variant', id: 1, qty: 2, unitPrice: 250 }, { kind: 'hive', id: 25, qty: 1, unitPrice: 1590 }]);
+    const r = parseOrderItems({
+      qty_v1: '2',
+      price_v1: '250',
+      qty_v2: '0',
+      price_v2: '550',
+      qty_v3: '',
+      hive_25: 'on',
+      price_h25: '1590',
+      hive_26: 'on',
+      price_h26: 'abc',
+    });
+    expect(r.items).toEqual([
+      { kind: 'variant', id: 1, qty: 2, unitPrice: 250 },
+      { kind: 'hive', id: 25, qty: 1, unitPrice: 1590 },
+    ]);
     expect(r.errors).toEqual({ price_h26: 'ราคาไม่ถูกต้อง' });
   });
-  const base = { customerMode: 'new', customer: { name: 'คุณเอ' }, channel: 'line', orderedOn: '2026-10-01', shipMethod: 'pickup', shipFee: '', paidNow: '', items: [{ kind: 'variant', id: 1, qty: 1, unitPrice: 250 }] };
+  const base = {
+    customerMode: 'new',
+    customer: { name: 'คุณเอ' },
+    channel: 'line',
+    orderedOn: '2026-10-01',
+    shipMethod: 'pickup',
+    shipFee: '',
+    paidNow: '',
+    items: [{ kind: 'variant', id: 1, qty: 1, unitPrice: 250 }],
+  };
   it('ลูกค้าใหม่ต้องมีชื่อ · ชำระแล้วต้องระบุช่องทาง · ต้องมีสินค้า', () => {
     expect(newOrderSchema.safeParse(base).success).toBe(true);
     expect(newOrderSchema.safeParse({ ...base, customer: {} }).success).toBe(false);

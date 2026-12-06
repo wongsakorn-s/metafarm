@@ -5,7 +5,7 @@ import { GUARD_TABLE, localOnlyGuard } from './local-only-guard.ts';
 // รัน SQL ทีละคำสั่งแบบ wrangler d1 execute --file (หยุดที่คำสั่งแรกที่ผิด) แล้วต่อด้วยคำสั่งล้างข้อมูล
 const run = (emails: string[]) => {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE users (email TEXT); CREATE TABLE hives (code TEXT); INSERT INTO hives VALUES (\'A1\');');
+  db.exec("CREATE TABLE users (email TEXT); CREATE TABLE hives (code TEXT); INSERT INTO hives VALUES ('A1');");
   for (const e of emails) db.prepare('INSERT INTO users VALUES (?)').run(e);
   const apply = () => db.exec([...localOnlyGuard(), 'DELETE FROM hives;'].join('\n'));
   return { db, apply, hives: () => (db.prepare('SELECT count(*) n FROM hives').get() as { n: number }).n };

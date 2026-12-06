@@ -26,7 +26,12 @@ export function businessLd(site: { name: string; description: string; address: s
   };
 }
 
-export interface LdOffer { name?: string; priceThb: number; confirmed: boolean; inStock: boolean }
+export interface LdOffer {
+  name?: string;
+  priceThb: number;
+  confirmed: boolean;
+  inStock: boolean;
+}
 
 /** สินค้า: ราคาที่ยังเป็นตัวอย่างจะไม่ถูกใส่เป็น Offer */
 export function productLd(p: { name: string; description: string | null; url: string; image: string; brand: string }, offers: LdOffer[], origin: string): Ld {

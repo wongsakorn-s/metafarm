@@ -66,7 +66,11 @@ const errors = [...document.querySelectorAll<HTMLElement>('form .error')];
 errors.forEach((p, i) => {
   // ข้อความผิดต้องอยู่ในกล่องเดียวกับช่องของมัน (หรือระบุ data-for="id") — ถ้าอยู่ระดับฟอร์ม ไม่เดาว่าเป็นช่องไหน
   const parent = p.parentElement;
-  const field = p.dataset.for ? document.getElementById(p.dataset.for) : parent && parent.tagName !== 'FORM' ? parent.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea') : null;
+  const field = p.dataset.for
+    ? document.getElementById(p.dataset.for)
+    : parent && parent.tagName !== 'FORM'
+      ? parent.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea')
+      : null;
   if (!field) return;
   p.id ||= `err-${i}`;
   field.setAttribute('aria-invalid', 'true');

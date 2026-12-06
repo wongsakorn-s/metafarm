@@ -21,17 +21,27 @@ async function make(src, { w, h, type = 'image/webp', quality = 0.9, bg = null, 
       img.src = src;
       await img.decode();
       const ratio = img.width / img.height;
-      const outW = w ?? Math.round(h * ratio), outH = h ?? Math.round(w / ratio);
+      const outW = w ?? Math.round(h * ratio),
+        outH = h ?? Math.round(w / ratio);
       const c = document.getElementById('c');
-      c.width = outW; c.height = outH;
+      c.width = outW;
+      c.height = outH;
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
-      if (bg) { g.fillStyle = bg; g.fillRect(0, 0, outW, outH); }
+      if (bg) {
+        g.fillStyle = bg;
+        g.fillRect(0, 0, outW, outH);
+      }
       const s = Math.min((outW - pad * 2) / img.width, (outH - pad * 2) / img.height);
-      const dw = img.width * s, dh = img.height * s;
+      const dw = img.width * s,
+        dh = img.height * s;
       g.drawImage(img, (outW - dw) / 2, (outH - dh) / 2, dw, dh);
       const blob = await new Promise((r) => c.toBlob(r, type, quality));
-      return await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
+      return await new Promise((r) => {
+        const fr = new FileReader();
+        fr.onload = () => r(fr.result.split(',')[1]);
+        fr.readAsDataURL(blob);
+      });
     },
     { src, w, h, type, quality, bg, pad },
   );

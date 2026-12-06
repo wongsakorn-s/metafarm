@@ -55,7 +55,11 @@ export function describeUploadError(err: unknown): string {
 export function classifyResponse(res: { ok: boolean; redirected: boolean; status: number; url: string }): UploadError | null {
   // ล็อกอินหมดอายุ: เซิร์ฟเวอร์เด้งไปหน้าล็อกอิน (ตอบ 200) — ห้ามนับเป็นสำเร็จ
   let path = '';
-  try { path = new URL(res.url).pathname; } catch { /* ignore */ }
+  try {
+    path = new URL(res.url).pathname;
+  } catch {
+    /* ignore */
+  }
   if (path.startsWith('/admin/login')) return new UploadError('session', res.status);
   if (!res.ok && !res.redirected && res.status !== 422) return new UploadError(res.status >= 500 ? 'server' : 'client', res.status);
   return null;

@@ -36,7 +36,8 @@ describe('ipBucket', () => {
   });
   it('IPv6 → ช่วง /64 ไม่ว่าเขียนย่อแบบไหน', () => {
     const b = '2001:db8:1:2::/64';
-    for (const ip of ['2001:db8:1:2::1', '2001:0db8:0001:0002:abcd:ef01:2345:6789', '2001:DB8:1:2:0:0:0:99', '2001:db8:1:2::1%eth0']) expect(ipBucket(ip)).toBe(b);
+    for (const ip of ['2001:db8:1:2::1', '2001:0db8:0001:0002:abcd:ef01:2345:6789', '2001:DB8:1:2:0:0:0:99', '2001:db8:1:2::1%eth0'])
+      expect(ipBucket(ip)).toBe(b);
     expect(ipBucket('2001:db8:1:3::1')).not.toBe(b);
     expect(ipBucket('2001:db8::1')).toBe('2001:db8:0:0::/64');
     expect(ipBucket('::1')).toBe('0:0:0:0::/64');

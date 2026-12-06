@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { broodSplitSchema, editHiveSchema, honeyHarvestSchema, newHiveSchema, parseForm, productTextSchema, queenCellSchema, publishSchema, saleSchema, statusSchema, todayBangkok, variantSchema } from './validation.ts';
+import {
+  broodSplitSchema,
+  editHiveSchema,
+  honeyHarvestSchema,
+  newHiveSchema,
+  parseForm,
+  productTextSchema,
+  queenCellSchema,
+  publishSchema,
+  saleSchema,
+  statusSchema,
+  todayBangkok,
+  variantSchema,
+} from './validation.ts';
 
 const form = (o: Record<string, string>) => Object.assign(new FormData(), {}) && Object.entries(o).reduce((f, [k, v]) => (f.append(k, v), f), new FormData());
 const today = todayBangkok();
@@ -26,7 +39,10 @@ describe('honeyHarvestSchema', () => {
 
 describe('queenCell / brood split', () => {
   it('รหัสรังเป้าหมายแปลงเป็นตัวพิมพ์ใหญ่และตรวจรูปแบบ', () => {
-    expect(parseForm(queenCellSchema, form({ occurredOn: today, queenCells: '2', targetCode: ' a12 ' }))).toMatchObject({ ok: true, data: { targetCode: 'A12', queenCells: 2 } });
+    expect(parseForm(queenCellSchema, form({ occurredOn: today, queenCells: '2', targetCode: ' a12 ' }))).toMatchObject({
+      ok: true,
+      data: { targetCode: 'A12', queenCells: 2 },
+    });
     // ตัวอักษรอื่นได้ (B1, G108) · เลขล้วน/ผิดรูปแบบไม่ได้
     expect(parseForm(broodSplitSchema, form({ occurredOn: today, targetCode: 'b-01' }))).toMatchObject({ ok: true, data: { targetCode: 'B1' } });
     expect(parseForm(broodSplitSchema, form({ occurredOn: today, targetCode: '12' })).ok).toBe(false);
@@ -58,7 +74,10 @@ describe('editHiveSchema', () => {
 
 describe('variantSchema / publishSchema', () => {
   it('ราคา/สต็อกเป็นจำนวนเต็ม ราคาต้อง ≥ 1 สต็อกเป็น 0 ได้', () => {
-    expect(parseForm(variantSchema, form({ variantId: '3', priceThb: '690', stockQty: '0' }))).toMatchObject({ ok: true, data: { variantId: 3, priceThb: 690, stockQty: 0 } });
+    expect(parseForm(variantSchema, form({ variantId: '3', priceThb: '690', stockQty: '0' }))).toMatchObject({
+      ok: true,
+      data: { variantId: 3, priceThb: 690, stockQty: 0 },
+    });
     expect(parseForm(variantSchema, form({ variantId: '3', priceThb: '0', stockQty: '1' })).ok).toBe(false);
     expect(parseForm(variantSchema, form({ variantId: '3', priceThb: '-5', stockQty: '1' })).ok).toBe(false);
     expect(parseForm(variantSchema, form({ variantId: '3', priceThb: '12.5', stockQty: '1' })).ok).toBe(false);
@@ -83,7 +102,10 @@ describe('status / sale / new hive', () => {
   });
   it('รังใหม่ต้องเลือกที่มา', () => {
     expect(parseForm(newHiveSchema, form({ origin: 'unknown' })).ok).toBe(false);
-    expect(parseForm(newHiveSchema, form({ origin: 'queen_bred', queenSourceCode: 'A55', broodSourceCode: 'A89', queenBornOn: today }))).toMatchObject({ ok: true, data: { boxType: 'metafarm' } });
+    expect(parseForm(newHiveSchema, form({ origin: 'queen_bred', queenSourceCode: 'A55', broodSourceCode: 'A89', queenBornOn: today }))).toMatchObject({
+      ok: true,
+      data: { boxType: 'metafarm' },
+    });
   });
 });
 

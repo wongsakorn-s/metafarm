@@ -30,7 +30,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
 /** เทียบแบบเวลาคงที่ (ใช้ crypto.subtle.timingSafeEqual ของ Cloudflare Workers ถ้ามี หรือลูปคงที่ใน Node) */
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.byteLength !== b.byteLength) return false;
-  if ('timingSafeEqual' in crypto.subtle && typeof (crypto.subtle as unknown as { timingSafeEqual: (x: Uint8Array, y: Uint8Array) => boolean }).timingSafeEqual === 'function') {
+  if (
+    'timingSafeEqual' in crypto.subtle &&
+    typeof (crypto.subtle as unknown as { timingSafeEqual: (x: Uint8Array, y: Uint8Array) => boolean }).timingSafeEqual === 'function'
+  ) {
     return (crypto.subtle as unknown as { timingSafeEqual: (x: Uint8Array, y: Uint8Array) => boolean }).timingSafeEqual(a, b);
   }
   let diff = 0;
@@ -52,7 +55,10 @@ export function tempPassword(): string {
 
 /** token สุ่มสำหรับ cookie (base64url, 32 ไบต์) และ hash ที่เก็บในฐานข้อมูล */
 export function newToken(): string {
-  return b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b64(crypto.getRandomValues(new Uint8Array(32)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 export async function sha256Hex(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));

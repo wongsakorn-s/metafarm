@@ -21,16 +21,32 @@ describe('JSON-LD', () => {
   it('สินค้า: ราคาตัวอย่างไม่เป็น Offer', () => {
     const p = { name: 'น้ำผึ้ง', description: null, url: '/products/stingless-honey', image: '/x.webp', brand: 'MetaFarm' };
     expect(productLd(p, [{ priceThb: 250, confirmed: false, inStock: true }], O)).not.toHaveProperty('offers');
-    const ld = productLd(p, [{ priceThb: 250, confirmed: false, inStock: true }, { name: '120 มล.', priceThb: 550, confirmed: true, inStock: false }], O);
+    const ld = productLd(
+      p,
+      [
+        { priceThb: 250, confirmed: false, inStock: true },
+        { name: '120 มล.', priceThb: 550, confirmed: true, inStock: false },
+      ],
+      O,
+    );
     expect(ld.offers).toEqual([expect.objectContaining({ price: 550, priceCurrency: 'THB', availability: 'https://schema.org/PreOrder' })]);
     expect(ld.url).toBe('https://example.com/products/stingless-honey');
   });
   it('หลักสูตร: ใส่ราคาเฉพาะที่ยืนยัน', () => {
     expect(courseLd({ name: 'แยกรัง', description: 'x', url: '/training/a', priceThb: 1500, confirmed: false }, 'MetaFarm', O)).not.toHaveProperty('offers');
-    expect(courseLd({ name: 'แยกรัง', description: 'x', url: '/training/a', priceThb: 1500, confirmed: true }, 'MetaFarm', O).offers).toMatchObject({ price: 1500 });
+    expect(courseLd({ name: 'แยกรัง', description: 'x', url: '/training/a', priceThb: 1500, confirmed: true }, 'MetaFarm', O).offers).toMatchObject({
+      price: 1500,
+    });
   });
   it('breadcrumb เรียงลำดับและเป็น URL เต็ม', () => {
-    const b = breadcrumbLd([['หน้าแรก', '/'], ['สมุดพก', '/passport'], ['A25', '/passport/A25']], O) as { itemListElement: { position: number; item: string }[] };
+    const b = breadcrumbLd(
+      [
+        ['หน้าแรก', '/'],
+        ['สมุดพก', '/passport'],
+        ['A25', '/passport/A25'],
+      ],
+      O,
+    ) as { itemListElement: { position: number; item: string }[] };
     expect(b.itemListElement.map((x) => x.position)).toEqual([1, 2, 3]);
     expect(b.itemListElement[2]!.item).toBe('https://example.com/passport/A25');
   });

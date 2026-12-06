@@ -15,7 +15,18 @@ const audit = (db: Db, user: SessionUser, action: string, entityId: number, diff
 
 export async function listProductsAdmin(db: Db) {
   const prods = await db.select().from(products).orderBy(asc(products.sortOrder), asc(products.id));
-  const variants = prods.length ? await db.select().from(productVariants).where(inArray(productVariants.productId, prods.map((p) => p.id))).orderBy(asc(productVariants.sortOrder), asc(productVariants.id)) : [];
+  const variants = prods.length
+    ? await db
+        .select()
+        .from(productVariants)
+        .where(
+          inArray(
+            productVariants.productId,
+            prods.map((p) => p.id),
+          ),
+        )
+        .orderBy(asc(productVariants.sortOrder), asc(productVariants.id))
+    : [];
   return prods.map((p) => ({ ...p, variants: variants.filter((v) => v.productId === p.id) }));
 }
 
@@ -25,9 +36,16 @@ export async function updateVariant(db: Db, user: SessionUser, d: z.output<typeo
   const v = await db.query.productVariants.findFirst({ where: eq(productVariants.id, d.variantId) });
   if (!v) return { ok: false, error: 'ไม่พบตัวเลือกสินค้านี้' };
   const [updated] = await db.batch([
-    db.update(productVariants).set({ priceThb: d.priceThb, stockQty: d.stockQty, unitCost: d.unitCost ?? null, priceConfirmed: true, ...touch })
-      .where(and(eq(productVariants.id, v.id), d.version ? eq(productVariants.updatedAt, d.version) : undefined)).returning({ id: productVariants.id }),
-    auditIfChanged(db, user.id, 'product.variant.update', 'product', v.productId, { variantId: v.id, price: { from: v.priceThb, to: d.priceThb }, stock: { from: v.stockQty, to: d.stockQty } }),
+    db
+      .update(productVariants)
+      .set({ priceThb: d.priceThb, stockQty: d.stockQty, unitCost: d.unitCost ?? null, priceConfirmed: true, ...touch })
+      .where(and(eq(productVariants.id, v.id), d.version ? eq(productVariants.updatedAt, d.version) : undefined))
+      .returning({ id: productVariants.id }),
+    auditIfChanged(db, user.id, 'product.variant.update', 'product', v.productId, {
+      variantId: v.id,
+      price: { from: v.priceThb, to: d.priceThb },
+      stock: { from: v.stockQty, to: d.stockQty },
+    }),
   ]);
   if (updated.length === 0) return { ok: false, error: CONFLICT_ERROR, conflict: true };
   return { ok: true };
@@ -42,7 +60,8 @@ export async function addVariant(db: Db, user: SessionUser, d: z.output<typeof n
   if (!p) return { ok: false, error: 'ไม่พบสินค้านี้' };
   // น้ำผึ้งต้องมีขนาด มล. — การบรรจุขวดและปริมาณคงเหลือในล็อตคิดจากขนาดนี้
   if (p.category === 'honey' && !d.sizeMl) return { ok: false, error: 'น้ำผึ้งต้องระบุขนาด (มล.) เพื่อใช้บรรจุขวดจากล็อต' };
-  const productId = p.id, sizeMl = d.sizeMl ?? null;
+  const productId = p.id,
+    sizeMl = d.sizeMl ?? null;
   const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
   const same = sql`select 1 from product_variants x where x.product_id = ${productId} and x.hidden = 0 and lower(x.label) = lower(${d.label}) and x.size_ml is ${sizeMl}`;
   await db.batch([
@@ -62,7 +81,10 @@ export async function setVariantHidden(db: Db, user: SessionUser, d: z.output<ty
   const v = await db.query.productVariants.findFirst({ where: eq(productVariants.id, d.variantId), columns: { id: true, productId: true, label: true } });
   if (!v) return { ok: false, error: 'ไม่พบตัวเลือกสินค้านี้' };
   await db.batch([
-    db.update(productVariants).set({ hidden: d.hidden, ...touch }).where(eq(productVariants.id, v.id)),
+    db
+      .update(productVariants)
+      .set({ hidden: d.hidden, ...touch })
+      .where(eq(productVariants.id, v.id)),
     audit(db, user, d.hidden ? 'product.variant.hide' : 'product.variant.show', v.productId, { variantId: v.id, label: v.label }),
   ]);
   return { ok: true };
@@ -74,8 +96,15 @@ export async function updateProductDescription(db: Db, user: SessionUser, d: z.o
   if (!p) return { ok: false, error: 'ไม่พบสินค้านี้' };
   const name = d.name ?? p.name;
   await db.batch([
-    db.update(products).set({ name, description: d.description ?? null, ...touch }).where(eq(products.id, p.id)),
-    audit(db, user, 'product.description', p.id, { from: p.description, to: d.description ?? null, ...(name !== p.name ? { name: { from: p.name, to: name } } : {}) }),
+    db
+      .update(products)
+      .set({ name, description: d.description ?? null, ...touch })
+      .where(eq(products.id, p.id)),
+    audit(db, user, 'product.description', p.id, {
+      from: p.description,
+      to: d.description ?? null,
+      ...(name !== p.name ? { name: { from: p.name, to: name } } : {}),
+    }),
   ]);
   return { ok: true };
 }
@@ -84,7 +113,10 @@ export async function setProductPublished(db: Db, user: SessionUser, d: z.output
   const p = await db.query.products.findFirst({ where: eq(products.id, d.productId), columns: { id: true, published: true } });
   if (!p) return { ok: false, error: 'ไม่พบสินค้านี้' };
   await db.batch([
-    db.update(products).set({ published: d.published, ...touch }).where(eq(products.id, p.id)),
+    db
+      .update(products)
+      .set({ published: d.published, ...touch })
+      .where(eq(products.id, p.id)),
     audit(db, user, d.published ? 'product.publish' : 'product.unpublish', p.id),
   ]);
   return { ok: true };

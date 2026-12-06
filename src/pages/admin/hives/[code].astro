@@ -6,7 +6,17 @@ import CreateTarget from '../../../components/CreateTarget.astro';
 import type { z } from 'zod';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getDb } from '../../../server/db.ts';
-import { addBroodSplit, addHoneyHarvest, addNote, addQueenCell, changeStatus, deletableEvent, deleteEvent, getHiveDetail, updateSale } from '../../../server/hives.ts';
+import {
+  addBroodSplit,
+  addHoneyHarvest,
+  addNote,
+  addQueenCell,
+  changeStatus,
+  deletableEvent,
+  deleteEvent,
+  getHiveDetail,
+  updateSale,
+} from '../../../server/hives.ts';
 import { baht, boxLabel, eventIcon, eventLabel, originLabel, statusClass, statusLabel } from '../../../lib/labels.ts';
 import { formatThaiDate, UNKNOWN } from '../../../lib/thai-date.ts';
 import { placeholder } from '../../../lib/placeholders.ts';
@@ -14,7 +24,17 @@ import { thumbUrl } from '../../../lib/media.ts';
 import { canDeleteRecord, canManageFarm, maskOrderCodes, statusTargets } from '../../../lib/permissions.ts';
 import { jsonResult, wantsJson } from '../../../lib/http.ts';
 import { saleSeen } from '../../../lib/orders.ts';
-import { broodSplitSchema, honeyHarvestSchema, noteSchema, parseForm, queenCellSchema, saleSchema, statusSchema, todayBangkok, type FieldErrors } from '../../../lib/validation.ts';
+import {
+  broodSplitSchema,
+  honeyHarvestSchema,
+  noteSchema,
+  parseForm,
+  queenCellSchema,
+  saleSchema,
+  statusSchema,
+  todayBangkok,
+  type FieldErrors,
+} from '../../../lib/validation.ts';
 
 export const prerender = false;
 
@@ -31,7 +51,17 @@ const today = todayBangkok();
 let detail = await getHiveDetail(db, code);
 if (!detail) return new Response('ไม่พบรังนี้', { status: 404 });
 
-const savedLabel: Record<string, string> = { deleted: 'ลบบันทึกแล้ว — ถ้าต้องการ บันทึกค่าที่ถูกต้องใหม่ได้เลย', honey: 'บันทึกการเก็บน้ำหวานแล้ว', queen: 'บันทึกการเก็บไข่นางพญาแล้ว', brood: 'บันทึกการแยกรังแล้ว', note: 'บันทึกหมายเหตุแล้ว', status: 'เปลี่ยนสถานะแล้ว', sale: 'บันทึกการตั้งขายแล้ว', edited: 'บันทึกการแก้ไขแล้ว', created: 'สร้างรังใหม่แล้ว' };
+const savedLabel: Record<string, string> = {
+  deleted: 'ลบบันทึกแล้ว — ถ้าต้องการ บันทึกค่าที่ถูกต้องใหม่ได้เลย',
+  honey: 'บันทึกการเก็บน้ำหวานแล้ว',
+  queen: 'บันทึกการเก็บไข่นางพญาแล้ว',
+  brood: 'บันทึกการแยกรังแล้ว',
+  note: 'บันทึกหมายเหตุแล้ว',
+  status: 'เปลี่ยนสถานะแล้ว',
+  sale: 'บันทึกการตั้งขายแล้ว',
+  edited: 'บันทึกการแก้ไขแล้ว',
+  created: 'สร้างรังใหม่แล้ว',
+};
 /** หลังบันทึก: ปุ่ม "รังต่อไป" พาไปหน้าบันทึกด่วนพร้อมงานเดิม (เดินทำทีละรัง ไม่ต้องเลือกงานใหม่ทุกรัง) */
 const nextJob: Record<string, string> = { honey: 'เก็บน้ำหวาน', queen: 'เก็บไข่นางพญา', brood: 'แยกรัง', note: 'หมายเหตุ' };
 let errors: FieldErrors = {};
@@ -73,8 +103,7 @@ if (Astro.request.method === 'POST') {
     const r = await deleteEvent(db, user, hive, Number(form.get('eventId')));
     if (r.ok) res = Astro.redirect(`/admin/hives/${code}?saved=deleted`, 303);
     else errors = { _: r.error };
-  }
-  else errors = { _: 'คำสั่งไม่ถูกต้อง' };
+  } else errors = { _: 'คำสั่งไม่ถูกต้อง' };
   // คิวรอส่ง (scripts/outbox.ts) ขอผลเป็น JSON — ฟอร์มธรรมดาได้ redirect/หน้าเว็บตามเดิม
   if (wantsJson(Astro.request)) {
     if (res) return jsonResult({ ok: true, message: savedLabel[intent] ?? 'บันทึกแล้ว', redirect: res.headers.get('location') ?? `/admin/hives/${code}` });
@@ -101,7 +130,12 @@ const formError = (k: string) => (isOpen(k) ? errors._ : undefined);
 const createTarget = (k: 'queen' | 'brood') => {
   const t = normalizeHiveCode(values.targetCode);
   if (!isOpen(k) || !t || !errors.targetCode?.startsWith('ไม่พบรัง')) return null;
-  const q = new URLSearchParams({ code: t, origin: 'split', [k === 'brood' ? 'broodSourceCode' : 'queenSourceCode']: code, acquiredOn: values.occurredOn ?? today });
+  const q = new URLSearchParams({
+    code: t,
+    origin: 'split',
+    [k === 'brood' ? 'broodSourceCode' : 'queenSourceCode']: code,
+    acquiredOn: values.occurredOn ?? today,
+  });
   return { code: t, href: `/admin/hives/new?${q}` };
 };
 // ค่าที่กรอกไว้/ข้อความผิดพลาด คืนให้เฉพาะฟอร์มที่ส่งมา — ฟอร์มอื่นได้ค่าว่างและคีย์กันซ้ำ (idem) ใหม่ของตัวเอง
@@ -118,221 +152,617 @@ const ref = (c: string | null, known: boolean) => c ?? (known ? UNKNOWN : '–')
 ---
 
 <AdminLayout back={{ href: '/admin/hives', label: 'รังทั้งหมด' }} title={`รัง ${hive.code}`} active="hives">
-
   {saved && savedLabel[saved] && (
     <div role="status" class="mb-4 rounded-2xl bg-palm-100 p-4 text-palm-900">
-      <p class="font-semibold"><Icon name="check" class="inline-block size-[1.15em] align-[-0.2em]" /> {savedLabel[saved]} <a class="font-normal underline" href="#timeline">ดูในประวัติ</a></p>
+      <p class="font-semibold">
+        <Icon name="check" class="inline-block size-[1.15em] align-[-0.2em]" /> {savedLabel[saved]}{' '}
+        <a class="font-normal underline" href="#timeline">
+          ดูในประวัติ
+        </a>
+      </p>
       {nextJob[saved] && (
         <div class="mt-3 grid gap-2 sm:grid-cols-2">
-          <a class="btn-primary" href={`/admin/quick?do=${saved}`}>รังต่อไป — {nextJob[saved]}</a>
-          <a class="btn-ghost" href="#act-h">บันทึกงานอื่นของรัง {hive.code}</a>
+          <a class="btn-primary" href={`/admin/quick?do=${saved}`}>
+            รังต่อไป — {nextJob[saved]}
+          </a>
+          <a class="btn-ghost" href="#act-h">
+            บันทึกงานอื่นของรัง {hive.code}
+          </a>
         </div>
       )}
     </div>
   )}
-  {errors._ && !shownForms.has(openIntent === 'collapse' ? 'status' : openIntent) && <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">{errors._}</p>}
-  {!errors._ && fieldErrors && <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">ยังไม่ได้บันทึก — มีช่องที่กรอกไม่ถูกต้อง (ดูข้อความสีแดงในฟอร์มด้านล่าง)</p>}
+  {errors._ && !shownForms.has(openIntent === 'collapse' ? 'status' : openIntent) && (
+    <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">
+      {errors._}
+    </p>
+  )}
+  {!errors._ && fieldErrors && (
+    <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">
+      ยังไม่ได้บันทึก — มีช่องที่กรอกไม่ถูกต้อง (ดูข้อความสีแดงในฟอร์มด้านล่าง)
+    </p>
+  )}
 
   {/* มือถือ: เรียงลงตามลำดับงาน (รูป → บันทึก → ข้อมูล → จัดการ → ประวัติ)
       คอม (lg): ซ้าย = รูป ข้อมูล ประวัติ · ขวา = แผงบันทึก/จัดการ ติดจอขณะเลื่อน
       ใช้ display:contents บนมือถือ เพื่อให้ order ของแต่ละส่วนจัดลำดับข้ามสองคอลัมน์ได้ */}
   <div class="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:items-start xl:gap-6">
     <div class="contents xl:block">
-    <section class="order-1 xl:order-none card mb-5">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class:list={['badge text-sm', statusClass[hive.status]]}>{statusLabel[hive.status]}</span>
-        <span class="badge bg-canvas text-ink">{originLabel[hive.origin]}</span>
-        {hive.forSale && <span class="badge bg-honey-400 text-ink">ตั้งขาย{owner && ` ${baht(hive.salePrice)}`}</span>}
-        {hive.status === 'sold' && <span class="badge bg-honey-100 text-honey-700">ขายแล้ว{owner && ` ${baht(hive.soldPrice)}`} · {formatThaiDate(hive.soldOn)}</span>}
-      </div>
-      {/* รูปย่อ 3 รูปแถวเดียว (เดิม 2 รูปแนวตั้งกินครึ่งจอ ต้องเลื่อนนานกว่าจะถึงปุ่มบันทึก) */}
-      <a href={`/admin/hives/${hive.code}/media`} class="mt-3 grid grid-cols-3 gap-2" aria-label={`รูปและวิดีโอของรัง ${hive.code}`}>
-        {(photos.length ? photos.slice(0, 3) : [null]).map((p) => (
-          <img src={p?.r2Key ? thumbUrl(`/media/${p.r2Key}`) : placeholder.hive} alt={p ? `รูปรัง ${hive.code}` : ''} width="160" height="160" class="aspect-square w-full rounded-xl bg-palm-50 object-cover" loading="lazy" />
-        ))}
-      </a>
-      {photos.length === 0 && <p class="hint">ยังไม่มีรูปของรังนี้ (กำลังแสดงรูปชั่วคราว)</p>}
-      <div class="mt-3 grid grid-cols-2 gap-2">
-        <a class="btn-ghost" href={`/admin/hives/${hive.code}/media`}><Icon name="camera" class="inline-block size-[1.15em] align-[-0.2em]" /> รูป <span class="text-muted">{photos.length + salePhotos.length + (video ? 1 : 0)}</span></a>
-        <a class="btn-ghost" href={`/admin/hives/${hive.code}/edit`}><Icon name="pencil" class="inline-block size-[1.15em] align-[-0.2em]" /> แก้ไขข้อมูล</a>
-      </div>
-      {hive.forSale && (salePhotos.length < 3 || !video) && <p class="hint text-honey-700">ยังขาดรูปขาย {salePhotos.length < 3 ? `${3 - salePhotos.length} รูป` : ''}{salePhotos.length < 3 && !video ? ' + ' : ''}{!video ? 'วิดีโอ' : ''} · <a class="underline" href={`/admin/hives/${hive.code}/media`}>เพิ่มรูป</a></p>}
-      {noteLines.some((l) => l.startsWith('???')) && <p class="hint text-honey-700">มีข้อมูลที่ยังไม่ทราบ (???) — แตะ "แก้ไขข้อมูล" เพื่อเติม</p>}
-    </section>
-
-    {/* ข้อมูลรัง */}
-    <section class="order-3 xl:order-none card mb-5" aria-labelledby="info-h">
-      <h2 id="info-h" class="mb-3 text-lg font-semibold">ข้อมูลรัง</h2>
-      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-        <dt class="text-muted">สายพันธุ์</dt><dd>{detail.species}</dd>
-        <dt class="text-muted">ที่มา</dt><dd>{originLabel[hive.origin]}{hive.originPlace ? ` · ${hive.originPlace}` : ''}</dd>
-        <dt class="text-muted">ได้มา</dt><dd><Val v={formatThaiDate(hive.acquiredOn, hive.acquiredOnPrecision ?? 'day')} /></dd>
-        <dt class="text-muted">นางพญาเกิด</dt><dd>{hive.origin === 'queen_bred' || hive.origin === 'split' ? <Val v={formatThaiDate(hive.queenBornOn)} /> : '–'}</dd>
-        <dt class="text-muted">ไข่นางจาก</dt><dd>{detail.queenSource ? <a class="text-palm-700 underline" href={`/admin/hives/${detail.queenSource}`}>{detail.queenSource}</a> : <Val v={ref(null, hive.origin === 'queen_bred' || hive.origin === 'split')} />}</dd>
-        <dt class="text-muted">ไข่อ่อนจาก</dt><dd>{detail.broodSource ? <a class="text-palm-700 underline" href={`/admin/hives/${detail.broodSource}`}>{detail.broodSource}</a> : <Val v={ref(null, hive.origin === 'queen_bred' || hive.origin === 'split')} />}</dd>
-        <dt class="text-muted">กล่องรัง</dt><dd><Val v={boxLabel[hive.boxType]} /></dd>
-        <dt class="text-muted">รังลูก</dt>
-        <dd>{children.length ? children.map((c, i) => (<><a class="text-palm-700 underline" href={`/admin/hives/${c.code}`}>{c.code}</a>{i < children.length - 1 ? ', ' : ''}</>)) : '–'}</dd>
-        <dt class="text-muted">รวมที่เก็บได้</dt>
-        <dd>{totals.honeyMl.toLocaleString('th-TH')} มล. · ชัน {totals.propolisG.toLocaleString('th-TH')} กรัม · ไข่นางพญา {totals.queenCells} ใบ</dd>
-      </dl>
-
-      <h3 class="mt-5 text-sm font-semibold text-muted"><Icon name="lock" class="inline-block size-[1.15em] align-[-0.2em]" /> ข้อมูลภายใน (ไม่แสดงบนเว็บสาธารณะ)</h3>
-      <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-        {owner && hive.origin === 'purchased' && <><dt class="text-muted">ราคาซื้อ</dt><dd>{baht(hive.purchasePrice)}</dd></>}
-        {owner && detail.supplierName && <><dt class="text-muted">คู่ค้า</dt><dd>{detail.supplierName}{detail.supplierPhone ? ` · ${detail.supplierPhone}` : ''}</dd></>}
-        {hive.status === 'collapsed' && <><dt class="text-muted">สาเหตุที่ล่ม</dt><dd><Val v={hive.collapseReason} /></dd></>}
-      </dl>
-      {noteLines.length > 0 && (
-        <ul class="mt-3 space-y-1 text-sm" data-internal-notes>
-          {noteLines.map((l) => <li class:list={[l.startsWith('???') && 'font-semibold text-honey-700']}>{l}</li>)}
-        </ul>
-      )}
-    </section>
-
-    {/* ไทม์ไลน์ */}
-    <section class="order-4 xl:order-none card" id="timeline" aria-labelledby="tl-h">
-      <h2 id="tl-h" class="mb-3 text-lg font-semibold">ประวัติ ({events.length})</h2>
-      {events.length === 0 ? <p class="text-muted">ยังไม่มีประวัติ</p> : (
-        <ol class="divide-y divide-line">
-          {events.map(({ e, targetCode, by, lotCode }) => (
-            <li class="flex gap-3 py-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-palm-50 text-palm-700"><Icon name={eventIcon[e.type]} class="size-4" /></span>
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">{eventLabel[e.type]}
-                  {e.honeyMl ? <span class="text-honey-700"> {e.honeyMl.toLocaleString('th-TH')} มล.</span> : null}
-                  {e.propolisG ? <span class="text-honey-700"> ชัน {e.propolisG.toLocaleString('th-TH')} ก.</span> : null}
-                  {e.queenCells ? <span> {e.queenCells} ใบ</span> : null}
-                  {e.type === 'status_change' && e.toStatus ? <span> → {statusLabel[e.toStatus]}</span> : null}
-                  {targetCode && <span> → <a class="text-palm-700 underline" href={`/admin/hives/${targetCode}`}>{targetCode}</a></span>}
-                </p>
-                {e.note && <p class="break-words text-sm text-muted">{owner ? e.note : maskOrderCodes(e.note)}</p>}
-                {by && <p class="text-xs text-muted">บันทึกโดย {by}</p>}
-                {lotCode && <p class="text-xs text-muted">อยู่ในล็อต <a class="underline" href={`/admin/lots/${lotCode}`}>{lotCode}</a></p>}
-              </div>
-              <div class="flex shrink-0 flex-col items-end">
-                <time class="text-sm text-muted" datetime={e.occurredOn}>{formatThaiDate(e.occurredOn, e.occurredOnPrecision)}</time>
-                {/* บันทึกผิด → ลบแล้วบันทึกใหม่ */}
-                {deletableEvent(e) && !lotCode && canDeleteRecord(user, e) && (
-                  <form method="post" data-confirm={`ลบบันทึก "${eventLabel[e.type]}" วันที่ ${formatThaiDate(e.occurredOn, e.occurredOnPrecision)} ใช่ไหม?`}>
-                    <input type="hidden" name="intent" value="delete-event" /><input type="hidden" name="eventId" value={e.id} />
-                    <button class="btn-ghost size-11 p-0 text-muted hover:text-danger active:text-danger" type="submit" aria-label={`ลบบันทึก ${eventLabel[e.type]} ${formatThaiDate(e.occurredOn, e.occurredOnPrecision)}`}><Icon name="trash" class="size-5" /></button>
-                  </form>
-                )}
-              </div>
-            </li>
+      <section class="order-1 xl:order-none card mb-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class:list={['badge text-sm', statusClass[hive.status]]}>{statusLabel[hive.status]}</span>
+          <span class="badge bg-canvas text-ink">{originLabel[hive.origin]}</span>
+          {hive.forSale && <span class="badge bg-honey-400 text-ink">ตั้งขาย{owner && ` ${baht(hive.salePrice)}`}</span>}
+          {hive.status === 'sold' && (
+            <span class="badge bg-honey-100 text-honey-700">
+              ขายแล้ว{owner && ` ${baht(hive.soldPrice)}`} · {formatThaiDate(hive.soldOn)}
+            </span>
+          )}
+        </div>
+        {/* รูปย่อ 3 รูปแถวเดียว (เดิม 2 รูปแนวตั้งกินครึ่งจอ ต้องเลื่อนนานกว่าจะถึงปุ่มบันทึก) */}
+        <a href={`/admin/hives/${hive.code}/media`} class="mt-3 grid grid-cols-3 gap-2" aria-label={`รูปและวิดีโอของรัง ${hive.code}`}>
+          {(photos.length ? photos.slice(0, 3) : [null]).map((p) => (
+            <img
+              src={p?.r2Key ? thumbUrl(`/media/${p.r2Key}`) : placeholder.hive}
+              alt={p ? `รูปรัง ${hive.code}` : ''}
+              width="160"
+              height="160"
+              class="aspect-square w-full rounded-xl bg-palm-50 object-cover"
+              loading="lazy"
+            />
           ))}
-        </ol>
-      )}
-    </section>
+        </a>
+        {photos.length === 0 && <p class="hint">ยังไม่มีรูปของรังนี้ (กำลังแสดงรูปชั่วคราว)</p>}
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <a class="btn-ghost" href={`/admin/hives/${hive.code}/media`}>
+            <Icon name="camera" class="inline-block size-[1.15em] align-[-0.2em]" /> รูป{' '}
+            <span class="text-muted">{photos.length + salePhotos.length + (video ? 1 : 0)}</span>
+          </a>
+          <a class="btn-ghost" href={`/admin/hives/${hive.code}/edit`}>
+            <Icon name="pencil" class="inline-block size-[1.15em] align-[-0.2em]" /> แก้ไขข้อมูล
+          </a>
+        </div>
+        {hive.forSale && (salePhotos.length < 3 || !video) && (
+          <p class="hint text-honey-700">
+            ยังขาดรูปขาย {salePhotos.length < 3 ? `${3 - salePhotos.length} รูป` : ''}
+            {salePhotos.length < 3 && !video ? ' + ' : ''}
+            {!video ? 'วิดีโอ' : ''} ·{' '}
+            <a class="underline" href={`/admin/hives/${hive.code}/media`}>
+              เพิ่มรูป
+            </a>
+          </p>
+        )}
+        {noteLines.some((l) => l.startsWith('???')) && <p class="hint text-honey-700">มีข้อมูลที่ยังไม่ทราบ (???) — แตะ "แก้ไขข้อมูล" เพื่อเติม</p>}
+      </section>
+
+      {/* ข้อมูลรัง */}
+      <section class="order-3 xl:order-none card mb-5" aria-labelledby="info-h">
+        <h2 id="info-h" class="mb-3 text-lg font-semibold">
+          ข้อมูลรัง
+        </h2>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+          <dt class="text-muted">สายพันธุ์</dt>
+          <dd>{detail.species}</dd>
+          <dt class="text-muted">ที่มา</dt>
+          <dd>
+            {originLabel[hive.origin]}
+            {hive.originPlace ? ` · ${hive.originPlace}` : ''}
+          </dd>
+          <dt class="text-muted">ได้มา</dt>
+          <dd>
+            <Val v={formatThaiDate(hive.acquiredOn, hive.acquiredOnPrecision ?? 'day')} />
+          </dd>
+          <dt class="text-muted">นางพญาเกิด</dt>
+          <dd>{hive.origin === 'queen_bred' || hive.origin === 'split' ? <Val v={formatThaiDate(hive.queenBornOn)} /> : '–'}</dd>
+          <dt class="text-muted">ไข่นางจาก</dt>
+          <dd>
+            {detail.queenSource ? (
+              <a class="text-palm-700 underline" href={`/admin/hives/${detail.queenSource}`}>
+                {detail.queenSource}
+              </a>
+            ) : (
+              <Val v={ref(null, hive.origin === 'queen_bred' || hive.origin === 'split')} />
+            )}
+          </dd>
+          <dt class="text-muted">ไข่อ่อนจาก</dt>
+          <dd>
+            {detail.broodSource ? (
+              <a class="text-palm-700 underline" href={`/admin/hives/${detail.broodSource}`}>
+                {detail.broodSource}
+              </a>
+            ) : (
+              <Val v={ref(null, hive.origin === 'queen_bred' || hive.origin === 'split')} />
+            )}
+          </dd>
+          <dt class="text-muted">กล่องรัง</dt>
+          <dd>
+            <Val v={boxLabel[hive.boxType]} />
+          </dd>
+          <dt class="text-muted">รังลูก</dt>
+          <dd>
+            {children.length
+              ? children.map((c, i) => (
+                  <>
+                    <a class="text-palm-700 underline" href={`/admin/hives/${c.code}`}>
+                      {c.code}
+                    </a>
+                    {i < children.length - 1 ? ', ' : ''}
+                  </>
+                ))
+              : '–'}
+          </dd>
+          <dt class="text-muted">รวมที่เก็บได้</dt>
+          <dd>
+            {totals.honeyMl.toLocaleString('th-TH')} มล. · ชัน {totals.propolisG.toLocaleString('th-TH')} กรัม · ไข่นางพญา {totals.queenCells} ใบ
+          </dd>
+        </dl>
+
+        <h3 class="mt-5 text-sm font-semibold text-muted">
+          <Icon name="lock" class="inline-block size-[1.15em] align-[-0.2em]" /> ข้อมูลภายใน (ไม่แสดงบนเว็บสาธารณะ)
+        </h3>
+        <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+          {owner && hive.origin === 'purchased' && (
+            <>
+              <dt class="text-muted">ราคาซื้อ</dt>
+              <dd>{baht(hive.purchasePrice)}</dd>
+            </>
+          )}
+          {owner && detail.supplierName && (
+            <>
+              <dt class="text-muted">คู่ค้า</dt>
+              <dd>
+                {detail.supplierName}
+                {detail.supplierPhone ? ` · ${detail.supplierPhone}` : ''}
+              </dd>
+            </>
+          )}
+          {hive.status === 'collapsed' && (
+            <>
+              <dt class="text-muted">สาเหตุที่ล่ม</dt>
+              <dd>
+                <Val v={hive.collapseReason} />
+              </dd>
+            </>
+          )}
+        </dl>
+        {noteLines.length > 0 && (
+          <ul class="mt-3 space-y-1 text-sm" data-internal-notes>
+            {noteLines.map((l) => (
+              <li class:list={[l.startsWith('???') && 'font-semibold text-honey-700']}>{l}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ไทม์ไลน์ */}
+      <section class="order-4 xl:order-none card" id="timeline" aria-labelledby="tl-h">
+        <h2 id="tl-h" class="mb-3 text-lg font-semibold">
+          ประวัติ ({events.length})
+        </h2>
+        {events.length === 0 ? (
+          <p class="text-muted">ยังไม่มีประวัติ</p>
+        ) : (
+          <ol class="divide-y divide-line">
+            {events.map(({ e, targetCode, by, lotCode }) => (
+              <li class="flex gap-3 py-3">
+                <span class="grid size-8 shrink-0 place-items-center rounded-full bg-palm-50 text-palm-700">
+                  <Icon name={eventIcon[e.type]} class="size-4" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">
+                    {eventLabel[e.type]}
+                    {e.honeyMl ? <span class="text-honey-700"> {e.honeyMl.toLocaleString('th-TH')} มล.</span> : null}
+                    {e.propolisG ? <span class="text-honey-700"> ชัน {e.propolisG.toLocaleString('th-TH')} ก.</span> : null}
+                    {e.queenCells ? <span> {e.queenCells} ใบ</span> : null}
+                    {e.type === 'status_change' && e.toStatus ? <span> → {statusLabel[e.toStatus]}</span> : null}
+                    {targetCode && (
+                      <span>
+                        {' '}
+                        →{' '}
+                        <a class="text-palm-700 underline" href={`/admin/hives/${targetCode}`}>
+                          {targetCode}
+                        </a>
+                      </span>
+                    )}
+                  </p>
+                  {e.note && <p class="break-words text-sm text-muted">{owner ? e.note : maskOrderCodes(e.note)}</p>}
+                  {by && <p class="text-xs text-muted">บันทึกโดย {by}</p>}
+                  {lotCode && (
+                    <p class="text-xs text-muted">
+                      อยู่ในล็อต{' '}
+                      <a class="underline" href={`/admin/lots/${lotCode}`}>
+                        {lotCode}
+                      </a>
+                    </p>
+                  )}
+                </div>
+                <div class="flex shrink-0 flex-col items-end">
+                  <time class="text-sm text-muted" datetime={e.occurredOn}>
+                    {formatThaiDate(e.occurredOn, e.occurredOnPrecision)}
+                  </time>
+                  {/* บันทึกผิด → ลบแล้วบันทึกใหม่ */}
+                  {deletableEvent(e) && !lotCode && canDeleteRecord(user, e) && (
+                    <form method="post" data-confirm={`ลบบันทึก "${eventLabel[e.type]}" วันที่ ${formatThaiDate(e.occurredOn, e.occurredOnPrecision)} ใช่ไหม?`}>
+                      <input type="hidden" name="intent" value="delete-event" />
+                      <input type="hidden" name="eventId" value={e.id} />
+                      <button
+                        class="btn-ghost size-11 p-0 text-muted hover:text-danger active:text-danger"
+                        type="submit"
+                        aria-label={`ลบบันทึก ${eventLabel[e.type]} ${formatThaiDate(e.occurredOn, e.occurredOnPrecision)}`}
+                      >
+                        <Icon name="trash" class="size-5" />
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
     <div class="contents xl:sticky xl:top-6 xl:flex xl:max-h-[calc(100dvh-3rem)] xl:flex-col xl:gap-5 xl:overflow-y-auto xl:pb-2 xl:[&>section]:mb-0 xl:[&>section]:shrink-0">
-    {/* ปุ่มบันทึก */}
-    <section aria-labelledby="act-h" class="card order-2 xl:order-none mb-5 space-y-3" data-hive-active={hive.status === 'active' ? '1' : undefined}>
-      <h2 id="act-h" class="text-lg font-semibold">บันทึก</h2>
-      {/* รังที่ล่ม/ขายแล้ว: ยังบันทึกได้ (เช่นบันทึกย้อนหลังที่บ้าน) */}
-      {hive.status !== 'active' && <p class="rounded-xl bg-honey-50 p-3 text-sm">รังนี้สถานะ <strong>{statusLabel[hive.status]}</strong> — บันทึกย้อนหลังได้</p>}
+      {/* ปุ่มบันทึก */}
+      <section aria-labelledby="act-h" class="card order-2 xl:order-none mb-5 space-y-3" data-hive-active={hive.status === 'active' ? '1' : undefined}>
+        <h2 id="act-h" class="text-lg font-semibold">
+          บันทึก
+        </h2>
+        {/* รังที่ล่ม/ขายแล้ว: ยังบันทึกได้ (เช่นบันทึกย้อนหลังที่บ้าน) */}
+        {hive.status !== 'active' && (
+          <p class="rounded-xl bg-honey-50 p-3 text-sm">
+            รังนี้สถานะ <strong>{statusLabel[hive.status]}</strong> — บันทึกย้อนหลังได้
+          </p>
+        )}
 
-      <details id="form-honey" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('honey')}>
-        <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100"><Icon name="honey" class="size-6 text-palm-700" />เก็บน้ำหวาน</summary>
-        <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · เก็บน้ำหวาน`}>
-          {formError('honey') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('honey')}</p>}
-          <input type="hidden" name="intent" value="honey" /><input type="hidden" name="idem" value={f.honey.v('idem') || idem()} />
-          <div><label class="label" for="h-date">วันที่</label><input class="field" id="h-date" name="occurredOn" type="date" max={today} value={f.honey.v('occurredOn', today)} required />{f.honey.err('occurredOn') && <p class="error">{f.honey.err('occurredOn')}</p>}</div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="label" for="h-ml">น้ำผึ้ง (มล.)</label><input class="field" id="h-ml" name="honeyMl" type="number" inputmode="numeric" min="0" step="1" value={f.honey.v('honeyMl')} autofocus={focusOn('honey')} />{f.honey.err('honeyMl') && <p class="error">{f.honey.err('honeyMl')}</p>}</div>
-            <div><label class="label" for="h-g">ชัน (กรัม)</label><input class="field" id="h-g" name="propolisG" type="number" inputmode="numeric" min="0" step="1" value={f.honey.v('propolisG')} />{f.honey.err('propolisG') && <p class="error">{f.honey.err('propolisG')}</p>}</div>
-          </div>
-          <div><label class="label" for="h-note">หมายเหตุ (ไม่บังคับ)</label><input class="field" id="h-note" name="note" maxlength="1000" value={f.honey.v('note')} /></div>
-          <button class="btn-primary w-full" type="submit">บันทึกการเก็บน้ำหวาน</button>
-        </form>
-      </details>
-
-      <details id="form-queen" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('queen')}>
-        <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100"><Icon name="queen" class="size-6 text-palm-700" />เก็บไข่นางพญา</summary>
-        <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · เก็บไข่นางพญา`}>
-          {formError('queen') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('queen')}</p>}
-          <input type="hidden" name="intent" value="queen" /><input type="hidden" name="idem" value={f.queen.v('idem') || idem()} />
-          <div><label class="label" for="q-date">วันที่</label><input class="field" id="q-date" name="occurredOn" type="date" max={today} value={f.queen.v('occurredOn', today)} required />{f.queen.err('occurredOn') && <p class="error">{f.queen.err('occurredOn')}</p>}</div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="label" for="q-n">จำนวน (ใบ)</label><input class="field" id="q-n" name="queenCells" type="number" inputmode="numeric" min="1" value={f.queen.v('queenCells', '1')} required autofocus={focusOn('queen')} />{f.queen.err('queenCells') && <p class="error">{f.queen.err('queenCells')}</p>}</div>
-            <div><label class="label" for="q-t">นำไปทำรัง (ถ้ามี)</label><input class="field" id="q-t" name="targetCode" placeholder="เช่น 148" value={f.queen.v('targetCode')} autofocus={!!f.queen.err('targetCode')} />{f.queen.err('targetCode') && <p class="error">{f.queen.err('targetCode')}</p>}</div>
-          </div>
-          <CreateTarget t={createTarget('queen')} from={hive.code} />
-          <div><label class="label" for="q-note">หมายเหตุ</label><input class="field" id="q-note" name="note" maxlength="1000" value={f.queen.v('note')} /></div>
-          <button class="btn-primary w-full" type="submit">บันทึกการเก็บไข่นางพญา</button>
-        </form>
-      </details>
-
-      <details id="form-brood" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('brood')}>
-        <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100"><Icon name="brood" class="size-6 text-palm-700" />แยกไข่อ่อน/ตัวงาน</summary>
-        <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · แยกรัง`}>
-          {formError('brood') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('brood')}</p>}
-          <input type="hidden" name="intent" value="brood" /><input type="hidden" name="idem" value={f.brood.v('idem') || idem()} />
-          <div><label class="label" for="b-date">วันที่</label><input class="field" id="b-date" name="occurredOn" type="date" max={today} value={f.brood.v('occurredOn', today)} required />{f.brood.err('occurredOn') && <p class="error">{f.brood.err('occurredOn')}</p>}</div>
-          <div><label class="label" for="b-t">แยกไปทำรัง (ถ้ามี)</label><input class="field" id="b-t" name="targetCode" placeholder="เช่น 148" value={f.brood.v('targetCode')} autofocus={focusOn('brood') || !!f.brood.err('targetCode')} />{f.brood.err('targetCode') && <p class="error">{f.brood.err('targetCode')}</p>}<p class="hint">พิมพ์แค่เลขก็ได้</p></div>
-          <CreateTarget t={createTarget('brood')} from={hive.code} />
-          <div><label class="label" for="b-note">หมายเหตุ</label><input class="field" id="b-note" name="note" maxlength="1000" value={f.brood.v('note')} /></div>
-          <button class="btn-primary w-full" type="submit">บันทึกการแยกรัง</button>
-        </form>
-        <div class="px-4 pb-4">
-          <a class="btn-ghost w-full" href={`/admin/hives/new?${new URLSearchParams({ origin: 'split', broodSourceCode: hive.code })}`}><Icon name="plus" class="size-5" />แยกไปรังใหม่ (ลงทะเบียนกล่องใหม่)</a>
-        </div>
-      </details>
-
-      <details id="form-note" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('note')}>
-        <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100"><Icon name="note" class="size-6 text-palm-700" />หมายเหตุ</summary>
-        <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · หมายเหตุ`}>
-          {formError('note') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('note')}</p>}
-          <input type="hidden" name="intent" value="note" /><input type="hidden" name="idem" value={f.note.v('idem') || idem()} />
-          <div><label class="label" for="n-date">วันที่</label><input class="field" id="n-date" name="occurredOn" type="date" max={today} value={f.note.v('occurredOn', today)} required />{f.note.err('occurredOn') && <p class="error">{f.note.err('occurredOn')}</p>}</div>
-          <div><label class="label" for="n-note">ข้อความ</label><textarea class="field" id="n-note" name="note" rows="3" maxlength="1000" required autofocus={focusOn('note')}>{f.note.v('note')}</textarea>{f.note.err('note') && <p class="error">{f.note.err('note')}</p>}</div>
-          <label class="flex min-h-11 items-center gap-2"><input class="size-5 accent-palm-600" type="checkbox" name="isPublic" checked={f.note.v('isPublic') === 'on'} /> แสดงในสมุดพก (สาธารณะ)</label>
-          <button class="btn-primary w-full" type="submit">บันทึกหมายเหตุ</button>
-        </form>
-      </details>
-    </section>
-
-    {/* ตั้งขาย / เปลี่ยนสถานะ */}
-    <section class="order-5 xl:order-none mb-5 space-y-3" aria-label="จัดการรัง">
-      {owner && hive.status === 'active' && (
-        <details id="form-sale" class="card scroll-mt-20" open={isOpen('sale')}>
-          <summary class="disclosure min-h-11 text-lg font-semibold"><Icon name="tag" class="size-6 text-palm-700" />ตั้งขาย {hive.forSale && <span class="badge bg-honey-400 text-ink">กำลังขาย</span>}</summary>
-          <form method="post" class="mt-3 space-y-3">
-            {formError('sale') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('sale')}</p>}
-            <input type="hidden" name="intent" value="sale" /><input type="hidden" name="seen" value={saleSeen(hive)} />
-            <label class="flex min-h-11 items-center gap-2"><input class="size-5 accent-palm-600" type="checkbox" name="forSale" checked={isOpen('sale') && 'intent' in values ? values.forSale === 'on' : hive.forSale} /> ตั้งขายรังนี้ (แสดงในหน้าสินค้า/รังสมบูรณ์)</label>
-            <div><label class="label" for="s-price">ราคาขาย (บาท)</label><input class="field" id="s-price" name="salePrice" type="number" inputmode="numeric" min="0" value={f.sale.v('salePrice', String(hive.salePrice ?? ''))} />{f.sale.err('salePrice') && <p class="error">{f.sale.err('salePrice')}</p>}</div>
-            <button class="btn-honey w-full" type="submit">บันทึกการตั้งขาย</button>
+        <details id="form-honey" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('honey')}>
+          <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100">
+            <Icon name="honey" class="size-6 text-palm-700" />
+            เก็บน้ำหวาน
+          </summary>
+          <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · เก็บน้ำหวาน`}>
+            {formError('honey') && (
+              <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                ยังไม่ได้บันทึก — {formError('honey')}
+              </p>
+            )}
+            <input type="hidden" name="intent" value="honey" />
+            <input type="hidden" name="idem" value={f.honey.v('idem') || idem()} />
+            <div>
+              <label class="label" for="h-date">
+                วันที่
+              </label>
+              <input class="field" id="h-date" name="occurredOn" type="date" max={today} value={f.honey.v('occurredOn', today)} required />
+              {f.honey.err('occurredOn') && <p class="error">{f.honey.err('occurredOn')}</p>}
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="label" for="h-ml">
+                  น้ำผึ้ง (มล.)
+                </label>
+                <input
+                  class="field"
+                  id="h-ml"
+                  name="honeyMl"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  value={f.honey.v('honeyMl')}
+                  autofocus={focusOn('honey')}
+                />
+                {f.honey.err('honeyMl') && <p class="error">{f.honey.err('honeyMl')}</p>}
+              </div>
+              <div>
+                <label class="label" for="h-g">
+                  ชัน (กรัม)
+                </label>
+                <input class="field" id="h-g" name="propolisG" type="number" inputmode="numeric" min="0" step="1" value={f.honey.v('propolisG')} />
+                {f.honey.err('propolisG') && <p class="error">{f.honey.err('propolisG')}</p>}
+              </div>
+            </div>
+            <div>
+              <label class="label" for="h-note">
+                หมายเหตุ (ไม่บังคับ)
+              </label>
+              <input class="field" id="h-note" name="note" maxlength="1000" value={f.honey.v('note')} />
+            </div>
+            <button class="btn-primary w-full" type="submit">
+              บันทึกการเก็บน้ำหวาน
+            </button>
           </form>
-          <a class="btn-ghost mt-3 w-full" href={`/admin/orders/new?hive=${hive.code}`}><Icon name="receipt" class="size-5" />มีลูกค้าสั่งรังนี้ — จดออเดอร์</a>
         </details>
-      )}
-      {targets.length > 0 && (
-      <details id="form-status" class="card scroll-mt-20" open={isOpen('status')}>
-        <summary class="disclosure min-h-11 text-lg font-semibold"><Icon name="status" class="size-6 text-palm-700" />เปลี่ยนสถานะรัง</summary>
-        <form method="post" class="mt-3 space-y-3" data-confirm={`เปลี่ยนสถานะรัง ${hive.code} เป็น "{status}" ใช่ไหม?`} data-outbox={`${hive.code} · เปลี่ยนสถานะ`}>
-          {formError('status') && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">ยังไม่ได้บันทึก — {formError('status')}</p>}
-          <input type="hidden" name="intent" value="status" /><input type="hidden" name="idem" value={f.status.v('idem') || idem()} />
-          <div><label class="label" for="st-s">สถานะใหม่</label>
-            <select class="field" id="st-s" name="status" required>
-              {/* ไม่เลือกอะไรไว้ก่อน — กันกดยืนยันแล้วรังกลายเป็น "ขายแล้ว" โดยไม่ตั้งใจ */}
-              <option value="" disabled selected={!f.status.v('status') && !(openIntent === 'collapse' && targets.includes('collapsed'))}>เลือกสถานะ…</option>
-              {targets.map((s) => <option value={s} selected={f.status.v('status') === s || (openIntent === 'collapse' && !f.status.v('status') && s === 'collapsed')}>{statusLabel[s]}</option>)}
-            </select>{f.status.err('status') && <p class="error">{f.status.err('status')}</p>}
-            {owner && targets.includes('sold') && <p class="hint" data-when="sold">ขายให้ลูกค้าที่ทักมา ให้กด จดออเดอร์ ในหัวข้อตั้งขายแทน</p>}</div>
-          <div><label class="label" for="st-d">วันที่</label><input class="field" id="st-d" name="occurredOn" type="date" max={today} value={f.status.v('occurredOn', today)} required />{f.status.err('occurredOn') && <p class="error">{f.status.err('occurredOn')}</p>}</div>
-          {targets.includes('sold') && <div data-when="sold"><label class="label" for="st-p">ราคาขายจริง (บาท)</label><input class="field" id="st-p" name="soldPrice" type="number" inputmode="numeric" min="0" value={f.status.v('soldPrice', String(hive.salePrice ?? ''))} />{f.status.err('soldPrice') && <p class="error">{f.status.err('soldPrice')}</p>}</div>}
-          <div data-when="collapsed"><label class="label" for="st-r">สาเหตุที่ล่ม</label><input class="field" id="st-r" name="collapseReason" maxlength="300" value={f.status.v('collapseReason')} autofocus={focusOn('collapse')} />{f.status.err('collapseReason') && <p class="error">{f.status.err('collapseReason')}</p>}
-            <div class="mt-2 flex flex-wrap gap-2">
-              {['มด', 'ศัตรู/สัตว์รบกวน', 'อากาศร้อน/แล้ง', 'นางพญาหาย', 'ไม่ทราบสาเหตุ'].map((r) => <button type="button" class="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm active:bg-palm-50" data-reason={r}>{r}</button>)}
-            </div></div>
-          <button class="btn-danger w-full" type="submit">ยืนยันเปลี่ยนสถานะ</button>
-        </form>
-      </details>
-      )}
-      {!owner && hive.status === 'sold' && <p class="hint">รังที่ขายแล้ว — การแก้สถานะการขายเป็นสิทธิ์ของเจ้าของฟาร์ม</p>}
-    </section>
+
+        <details id="form-queen" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('queen')}>
+          <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100">
+            <Icon name="queen" class="size-6 text-palm-700" />
+            เก็บไข่นางพญา
+          </summary>
+          <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · เก็บไข่นางพญา`}>
+            {formError('queen') && (
+              <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                ยังไม่ได้บันทึก — {formError('queen')}
+              </p>
+            )}
+            <input type="hidden" name="intent" value="queen" />
+            <input type="hidden" name="idem" value={f.queen.v('idem') || idem()} />
+            <div>
+              <label class="label" for="q-date">
+                วันที่
+              </label>
+              <input class="field" id="q-date" name="occurredOn" type="date" max={today} value={f.queen.v('occurredOn', today)} required />
+              {f.queen.err('occurredOn') && <p class="error">{f.queen.err('occurredOn')}</p>}
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="label" for="q-n">
+                  จำนวน (ใบ)
+                </label>
+                <input
+                  class="field"
+                  id="q-n"
+                  name="queenCells"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  value={f.queen.v('queenCells', '1')}
+                  required
+                  autofocus={focusOn('queen')}
+                />
+                {f.queen.err('queenCells') && <p class="error">{f.queen.err('queenCells')}</p>}
+              </div>
+              <div>
+                <label class="label" for="q-t">
+                  นำไปทำรัง (ถ้ามี)
+                </label>
+                <input class="field" id="q-t" name="targetCode" placeholder="เช่น 148" value={f.queen.v('targetCode')} autofocus={!!f.queen.err('targetCode')} />
+                {f.queen.err('targetCode') && <p class="error">{f.queen.err('targetCode')}</p>}
+              </div>
+            </div>
+            <CreateTarget t={createTarget('queen')} from={hive.code} />
+            <div>
+              <label class="label" for="q-note">
+                หมายเหตุ
+              </label>
+              <input class="field" id="q-note" name="note" maxlength="1000" value={f.queen.v('note')} />
+            </div>
+            <button class="btn-primary w-full" type="submit">
+              บันทึกการเก็บไข่นางพญา
+            </button>
+          </form>
+        </details>
+
+        <details id="form-brood" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('brood')}>
+          <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100">
+            <Icon name="brood" class="size-6 text-palm-700" />
+            แยกไข่อ่อน/ตัวงาน
+          </summary>
+          <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · แยกรัง`}>
+            {formError('brood') && (
+              <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                ยังไม่ได้บันทึก — {formError('brood')}
+              </p>
+            )}
+            <input type="hidden" name="intent" value="brood" />
+            <input type="hidden" name="idem" value={f.brood.v('idem') || idem()} />
+            <div>
+              <label class="label" for="b-date">
+                วันที่
+              </label>
+              <input class="field" id="b-date" name="occurredOn" type="date" max={today} value={f.brood.v('occurredOn', today)} required />
+              {f.brood.err('occurredOn') && <p class="error">{f.brood.err('occurredOn')}</p>}
+            </div>
+            <div>
+              <label class="label" for="b-t">
+                แยกไปทำรัง (ถ้ามี)
+              </label>
+              <input
+                class="field"
+                id="b-t"
+                name="targetCode"
+                placeholder="เช่น 148"
+                value={f.brood.v('targetCode')}
+                autofocus={focusOn('brood') || !!f.brood.err('targetCode')}
+              />
+              {f.brood.err('targetCode') && <p class="error">{f.brood.err('targetCode')}</p>}
+              <p class="hint">พิมพ์แค่เลขก็ได้</p>
+            </div>
+            <CreateTarget t={createTarget('brood')} from={hive.code} />
+            <div>
+              <label class="label" for="b-note">
+                หมายเหตุ
+              </label>
+              <input class="field" id="b-note" name="note" maxlength="1000" value={f.brood.v('note')} />
+            </div>
+            <button class="btn-primary w-full" type="submit">
+              บันทึกการแยกรัง
+            </button>
+          </form>
+          <div class="px-4 pb-4">
+            <a class="btn-ghost w-full" href={`/admin/hives/new?${new URLSearchParams({ origin: 'split', broodSourceCode: hive.code })}`}>
+              <Icon name="plus" class="size-5" />
+              แยกไปรังใหม่ (ลงทะเบียนกล่องใหม่)
+            </a>
+          </div>
+        </details>
+
+        <details id="form-note" name="record" class="group rounded-2xl border border-line scroll-mt-20 overflow-hidden" open={isOpen('note')}>
+          <summary class="disclosure flex min-h-12 cursor-pointer items-center gap-3 bg-canvas px-4 font-semibold text-ink group-open:bg-surface group-open:border-b group-open:border-line hover:bg-palm-50 active:bg-palm-100">
+            <Icon name="note" class="size-6 text-palm-700" />
+            หมายเหตุ
+          </summary>
+          <form method="post" class="p-4 space-y-3 bg-surface" data-outbox={`${hive.code} · หมายเหตุ`}>
+            {formError('note') && (
+              <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                ยังไม่ได้บันทึก — {formError('note')}
+              </p>
+            )}
+            <input type="hidden" name="intent" value="note" />
+            <input type="hidden" name="idem" value={f.note.v('idem') || idem()} />
+            <div>
+              <label class="label" for="n-date">
+                วันที่
+              </label>
+              <input class="field" id="n-date" name="occurredOn" type="date" max={today} value={f.note.v('occurredOn', today)} required />
+              {f.note.err('occurredOn') && <p class="error">{f.note.err('occurredOn')}</p>}
+            </div>
+            <div>
+              <label class="label" for="n-note">
+                ข้อความ
+              </label>
+              <textarea class="field" id="n-note" name="note" rows="3" maxlength="1000" required autofocus={focusOn('note')}>{f.note.v('note')}</textarea>
+              {f.note.err('note') && <p class="error">{f.note.err('note')}</p>}
+            </div>
+            <label class="flex min-h-11 items-center gap-2">
+              <input class="size-5 accent-palm-600" type="checkbox" name="isPublic" checked={f.note.v('isPublic') === 'on'} /> แสดงในสมุดพก (สาธารณะ)
+            </label>
+            <button class="btn-primary w-full" type="submit">
+              บันทึกหมายเหตุ
+            </button>
+          </form>
+        </details>
+      </section>
+
+      {/* ตั้งขาย / เปลี่ยนสถานะ */}
+      <section class="order-5 xl:order-none mb-5 space-y-3" aria-label="จัดการรัง">
+        {owner && hive.status === 'active' && (
+          <details id="form-sale" class="card scroll-mt-20" open={isOpen('sale')}>
+            <summary class="disclosure min-h-11 text-lg font-semibold">
+              <Icon name="tag" class="size-6 text-palm-700" />
+              ตั้งขาย {hive.forSale && <span class="badge bg-honey-400 text-ink">กำลังขาย</span>}
+            </summary>
+            <form method="post" class="mt-3 space-y-3">
+              {formError('sale') && (
+                <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                  ยังไม่ได้บันทึก — {formError('sale')}
+                </p>
+              )}
+              <input type="hidden" name="intent" value="sale" />
+              <input type="hidden" name="seen" value={saleSeen(hive)} />
+              <label class="flex min-h-11 items-center gap-2">
+                <input
+                  class="size-5 accent-palm-600"
+                  type="checkbox"
+                  name="forSale"
+                  checked={isOpen('sale') && 'intent' in values ? values.forSale === 'on' : hive.forSale}
+                />{' '}
+                ตั้งขายรังนี้ (แสดงในหน้าสินค้า/รังสมบูรณ์)
+              </label>
+              <div>
+                <label class="label" for="s-price">
+                  ราคาขาย (บาท)
+                </label>
+                <input
+                  class="field"
+                  id="s-price"
+                  name="salePrice"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  value={f.sale.v('salePrice', String(hive.salePrice ?? ''))}
+                />
+                {f.sale.err('salePrice') && <p class="error">{f.sale.err('salePrice')}</p>}
+              </div>
+              <button class="btn-honey w-full" type="submit">
+                บันทึกการตั้งขาย
+              </button>
+            </form>
+            <a class="btn-ghost mt-3 w-full" href={`/admin/orders/new?hive=${hive.code}`}>
+              <Icon name="receipt" class="size-5" />
+              มีลูกค้าสั่งรังนี้ — จดออเดอร์
+            </a>
+          </details>
+        )}
+        {targets.length > 0 && (
+          <details id="form-status" class="card scroll-mt-20" open={isOpen('status')}>
+            <summary class="disclosure min-h-11 text-lg font-semibold">
+              <Icon name="status" class="size-6 text-palm-700" />
+              เปลี่ยนสถานะรัง
+            </summary>
+            <form
+              method="post"
+              class="mt-3 space-y-3"
+              data-confirm={`เปลี่ยนสถานะรัง ${hive.code} เป็น "{status}" ใช่ไหม?`}
+              data-outbox={`${hive.code} · เปลี่ยนสถานะ`}
+            >
+              {formError('status') && (
+                <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+                  ยังไม่ได้บันทึก — {formError('status')}
+                </p>
+              )}
+              <input type="hidden" name="intent" value="status" />
+              <input type="hidden" name="idem" value={f.status.v('idem') || idem()} />
+              <div>
+                <label class="label" for="st-s">
+                  สถานะใหม่
+                </label>
+                <select class="field" id="st-s" name="status" required>
+                  {/* ไม่เลือกอะไรไว้ก่อน — กันกดยืนยันแล้วรังกลายเป็น "ขายแล้ว" โดยไม่ตั้งใจ */}
+                  <option value="" disabled selected={!f.status.v('status') && !(openIntent === 'collapse' && targets.includes('collapsed'))}>
+                    เลือกสถานะ…
+                  </option>
+                  {targets.map((s) => (
+                    <option value={s} selected={f.status.v('status') === s || (openIntent === 'collapse' && !f.status.v('status') && s === 'collapsed')}>
+                      {statusLabel[s]}
+                    </option>
+                  ))}
+                </select>
+                {f.status.err('status') && <p class="error">{f.status.err('status')}</p>}
+                {owner && targets.includes('sold') && (
+                  <p class="hint" data-when="sold">
+                    ขายให้ลูกค้าที่ทักมา ให้กด จดออเดอร์ ในหัวข้อตั้งขายแทน
+                  </p>
+                )}
+              </div>
+              <div>
+                <label class="label" for="st-d">
+                  วันที่
+                </label>
+                <input class="field" id="st-d" name="occurredOn" type="date" max={today} value={f.status.v('occurredOn', today)} required />
+                {f.status.err('occurredOn') && <p class="error">{f.status.err('occurredOn')}</p>}
+              </div>
+              {targets.includes('sold') && (
+                <div data-when="sold">
+                  <label class="label" for="st-p">
+                    ราคาขายจริง (บาท)
+                  </label>
+                  <input
+                    class="field"
+                    id="st-p"
+                    name="soldPrice"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    value={f.status.v('soldPrice', String(hive.salePrice ?? ''))}
+                  />
+                  {f.status.err('soldPrice') && <p class="error">{f.status.err('soldPrice')}</p>}
+                </div>
+              )}
+              <div data-when="collapsed">
+                <label class="label" for="st-r">
+                  สาเหตุที่ล่ม
+                </label>
+                <input class="field" id="st-r" name="collapseReason" maxlength="300" value={f.status.v('collapseReason')} autofocus={focusOn('collapse')} />
+                {f.status.err('collapseReason') && <p class="error">{f.status.err('collapseReason')}</p>}
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {['มด', 'ศัตรู/สัตว์รบกวน', 'อากาศร้อน/แล้ง', 'นางพญาหาย', 'ไม่ทราบสาเหตุ'].map((r) => (
+                    <button
+                      type="button"
+                      class="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm active:bg-palm-50"
+                      data-reason={r}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button class="btn-danger w-full" type="submit">
+                ยืนยันเปลี่ยนสถานะ
+              </button>
+            </form>
+          </details>
+        )}
+        {!owner && hive.status === 'sold' && <p class="hint">รังที่ขายแล้ว — การแก้สถานะการขายเป็นสิทธิ์ของเจ้าของฟาร์ม</p>}
+      </section>
     </div>
   </div>
 </AdminLayout>
@@ -340,7 +770,8 @@ const ref = (c: string | null, known: boolean) => c ?? (known ? UNKNOWN : '–')
 <script>
   // ฟอร์มสถานะ: ช่อง "ราคาขายจริง" แสดงเมื่อเลือกขายแล้ว · "สาเหตุ" แสดงเมื่อเลือกล่ม (ไม่มี JS = แสดงทุกช่องตามเดิม)
   const statusSel = document.getElementById('st-s') as HTMLSelectElement | null;
-  const syncStatus = () => document.querySelectorAll<HTMLElement>('#form-status [data-when]').forEach((el) => (el.hidden = statusSel?.value !== el.dataset.when));
+  const syncStatus = () =>
+    document.querySelectorAll<HTMLElement>('#form-status [data-when]').forEach((el) => (el.hidden = statusSel?.value !== el.dataset.when));
   statusSel?.addEventListener('change', syncStatus);
   syncStatus();
   // โฟกัสช่องแรกของงานที่มาจากบันทึกด่วน / ช่องที่ผิด (เลื่อนมากลางจอ ให้เห็นข้อความสีแดง)
@@ -356,10 +787,15 @@ const ref = (c: string | null, known: boolean) => c ?? (known ? UNKNOWN : '–')
   if (document.readyState === 'complete') setTimeout(focusAuto, 0);
   else addEventListener('load', () => setTimeout(focusAuto, 0), { once: true });
   // ปุ่มสาเหตุที่พบบ่อย → ใส่ลงช่องสาเหตุ (แก้ต่อได้)
-  document.querySelectorAll<HTMLButtonElement>('[data-reason]').forEach((b) => b.addEventListener('click', () => {
-    const input = document.getElementById('st-r') as HTMLInputElement | null;
-    if (input) { input.value = b.dataset.reason ?? ''; input.focus(); }
-  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-reason]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const input = document.getElementById('st-r') as HTMLInputElement | null;
+      if (input) {
+        input.value = b.dataset.reason ?? '';
+        input.focus();
+      }
+    }),
+  );
 
   // จอกว้าง (xl): แผงบันทึกอยู่ด้านขวาเห็นตลอด → เปิดฟอร์มเก็บน้ำหวาน (งานที่ทำบ่อยที่สุด) ไว้ให้เลย ลดการกด
   // เฉพาะเมื่อยังไม่มีฟอร์มไหนเปิด (เช่นมาจากบันทึกด่วน ?do=note หรือมีข้อผิดพลาด) และรังยังอยู่

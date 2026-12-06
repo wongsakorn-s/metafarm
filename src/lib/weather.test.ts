@@ -13,12 +13,14 @@ describe('NASA POWER', () => {
   it('ค่า -999 เป็น null และวันที่ไม่มีค่าเลยถูกข้าม', () => {
     const rows = parsePowerDaily({
       header: { fill_value: -999 },
-      properties: { parameter: {
-        T2M_MAX: { '20240101': 31.2, '20240102': -999 },
-        T2M_MIN: { '20240101': 22.1, '20240102': -999 },
-        PRECTOTCORR: { '20240101': 0, '20240102': -999 },
-        RH2M: { '20240101': 70, '20240102': -999 },
-      } },
+      properties: {
+        parameter: {
+          T2M_MAX: { '20240101': 31.2, '20240102': -999 },
+          T2M_MIN: { '20240101': 22.1, '20240102': -999 },
+          PRECTOTCORR: { '20240101': 0, '20240102': -999 },
+          RH2M: { '20240101': 70, '20240102': -999 },
+        },
+      },
     });
     expect(rows).toEqual([{ date: '2024-01-01', tMax: 31.2, tMin: 22.1, rainMm: 0, humidity: 70 }]);
   });
@@ -53,8 +55,25 @@ describe('รายเดือนและเดือนแล้ง', () => {
   });
   it('เทียบเดือนแล้ง/ปกติ: ข้อมูลน้อยเกินไป → null', () => {
     const weather = new Map([w('2024-01', 10), w('2024-02', 200)].map((x) => [x.month, x]));
-    expect(compareDryWet([{ month: '2024-01', value: 1 }, { month: '2024-02', value: 5 }], weather)).toBeNull();
-    expect(compareDryWet([{ month: '2024-01', value: 1 }, { month: '2024-02', value: 5 }], weather, 1)).toMatchObject({ dryAvg: 1, wetAvg: 5 });
+    expect(
+      compareDryWet(
+        [
+          { month: '2024-01', value: 1 },
+          { month: '2024-02', value: 5 },
+        ],
+        weather,
+      ),
+    ).toBeNull();
+    expect(
+      compareDryWet(
+        [
+          { month: '2024-01', value: 1 },
+          { month: '2024-02', value: 5 },
+        ],
+        weather,
+        1,
+      ),
+    ).toMatchObject({ dryAvg: 1, wetAvg: 5 });
   });
 });
 

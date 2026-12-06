@@ -15,7 +15,13 @@ import { getPlatformProxy } from 'wrangler';
 import { hashPassword, passwordProblem } from '../src/lib/auth/password.ts';
 
 const { values } = parseArgs({
-  options: { email: { type: 'string' }, name: { type: 'string', default: 'เจ้าของฟาร์ม' }, generate: { type: 'boolean', default: false }, 'print-sql': { type: 'boolean', default: false }, role: { type: 'string', default: 'owner' } },
+  options: {
+    email: { type: 'string' },
+    name: { type: 'string', default: 'เจ้าของฟาร์ม' },
+    generate: { type: 'boolean', default: false },
+    'print-sql': { type: 'boolean', default: false },
+    role: { type: 'string', default: 'owner' },
+  },
 });
 const email = values.email?.trim().toLowerCase();
 if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('ต้องระบุ --email ที่ถูกต้อง');
@@ -44,7 +50,10 @@ if (values['print-sql']) {
   );
   console.log('เขียน SQL ไว้ที่ private/owner.sql — รันต่อ: bunx wrangler d1 execute metafarm-db --remote --file private/owner.sql');
   if (values.generate) {
-    writeFileSync('private/prod-owner.txt', `อีเมล: ${email}\nรหัสผ่าน: ${password}\n(สำหรับระบบจริง — รหัสชั่วคราว ระบบบังคับให้เปลี่ยนตอนเข้าใช้ครั้งแรก · ลบไฟล์นี้เมื่อเปลี่ยนแล้ว)\n`);
+    writeFileSync(
+      'private/prod-owner.txt',
+      `อีเมล: ${email}\nรหัสผ่าน: ${password}\n(สำหรับระบบจริง — รหัสชั่วคราว ระบบบังคับให้เปลี่ยนตอนเข้าใช้ครั้งแรก · ลบไฟล์นี้เมื่อเปลี่ยนแล้ว)\n`,
+    );
     console.error('รหัสผ่านที่สุ่มอยู่ที่ private/prod-owner.txt (ไม่แสดงบนหน้าจอ)');
   }
   process.exit(0);

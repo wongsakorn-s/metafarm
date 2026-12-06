@@ -16,10 +16,13 @@ const audit = (db: Db, user: SessionUser, action: string, productId: number, dif
 
 /** รูปปก = รูปแรก (เลขมากสุด; รูปที่เพิ่มทีหลังต่อท้าย) — ใช้ในชุดคำสั่งเดียวกับการเปลี่ยนรูป เพื่อไม่ให้รูปปกกับรายการรูปไม่ตรงกัน */
 const syncCover = (db: Db, productId: number) =>
-  db.update(products).set({
-    imageKey: sql`(select r2_key from product_photos where product_id = ${productId} order by sort_order desc, id desc limit 1)`,
-    updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
-  }).where(eq(products.id, productId));
+  db
+    .update(products)
+    .set({
+      imageKey: sql`(select r2_key from product_photos where product_id = ${productId} order by sort_order desc, id desc limit 1)`,
+      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+    })
+    .where(eq(products.id, productId));
 
 /** รูปของทุกสินค้า (หลังบ้าน) รูปแรกก่อน */
 export async function listProductPhotos(db: Db): Promise<ProductPhotoRow[]> {
@@ -37,7 +40,10 @@ export async function uploadProductPhotos(
   const p = await db.query.products.findFirst({ where: eq(products.id, productId), columns: { id: true, slug: true, category: true } });
   if (!p) return { added: 0, skipped: [], error: 'ไม่พบสินค้านี้' };
   const max = productPhotoLimit(p.category);
-  const [stat] = await db.select({ n: sql<number>`count(*)`, low: sql<number>`coalesce(min(${productPhotos.sortOrder}), 1)` }).from(productPhotos).where(eq(productPhotos.productId, p.id));
+  const [stat] = await db
+    .select({ n: sql<number>`count(*)`, low: sql<number>`coalesce(min(${productPhotos.sortOrder}), 1)` })
+    .from(productPhotos)
+    .where(eq(productPhotos.productId, p.id));
   // รูปใหม่ต่อท้ายรายการ (เลขน้อยสุด) — รูปปกไม่เปลี่ยนเมื่อเพิ่มรูป ต้องการเปลี่ยนให้ลากเรียงเอง
   return ingestImages(bucket, files, {
     slots: max - (stat?.n ?? 0),
@@ -50,18 +56,23 @@ export async function uploadProductPhotos(
     keyFor: (id, ext) => productPhotoKey(p.slug, id, ext),
     exists: async (key) => (await db.select({ id: productPhotos.id }).from(productPhotos).where(eq(productPhotos.r2Key, key)).limit(1)).length > 0,
     save: (key, order) =>
-      db.batch([
-        db.insert(productPhotos).values({ productId: p.id, r2Key: key, sortOrder: order, createdBy: user.id }),
-        syncCover(db, p.id),
-        audit(db, user, 'product.photo.add', p.id, { key }),
-      ]).then(() => undefined),
+      db
+        .batch([
+          db.insert(productPhotos).values({ productId: p.id, r2Key: key, sortOrder: order, createdBy: user.id }),
+          syncCover(db, p.id),
+          audit(db, user, 'product.photo.add', p.id, { key }),
+        ])
+        .then(() => undefined),
   });
 }
 
 type OrderRow = { id: number; sortOrder: number };
 const photoRows = (db: Db, productId: number): Promise<OrderRow[]> =>
-  db.select({ id: productPhotos.id, sortOrder: productPhotos.sortOrder }).from(productPhotos)
-    .where(eq(productPhotos.productId, productId)).orderBy(desc(productPhotos.sortOrder), desc(productPhotos.id));
+  db
+    .select({ id: productPhotos.id, sortOrder: productPhotos.sortOrder })
+    .from(productPhotos)
+    .where(eq(productPhotos.productId, productId))
+    .orderBy(desc(productPhotos.sortOrder), desc(productPhotos.id));
 
 /** เรียงเลขใหม่ทั้งสินค้า (บนสุด = เลขมากสุด) — เขียนทุกรูปทุกครั้ง ไม่มีเลขซ้ำแม้สองเครื่องเรียงพร้อมกัน (ดู gallery.ts) */
 async function applyOrder(db: Db, user: SessionUser, productId: number, rows: OrderRow[], order: number[], action: string, diff: unknown) {
@@ -80,7 +91,11 @@ async function applyOrder(db: Db, user: SessionUser, productId: number, rows: Or
 /** ลากวางเรียงรูป: ids = ลำดับใหม่ (บนสุดก่อน) · รูปที่ไม่อยู่ในรายการ (เพิ่งอัปโหลด) ขึ้นบนสุด · id ของสินค้าอื่น/ที่ลบแล้วถูกข้าม */
 export async function reorderProductPhotos(db: Db, user: SessionUser, productId: number, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await photoRows(db, productId);
-  const next = reorderedIds(rows.map((r) => r.id), ids, true);
+  const next = reorderedIds(
+    rows.map((r) => r.id),
+    ids,
+    true,
+  );
   if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
   await applyOrder(db, user, productId, rows, next.order, 'product.photo.reorder', { count: next.picked });
   return { ok: true };
@@ -93,7 +108,11 @@ export async function moveProductPhoto(db: Db, user: SessionUser, photoId: numbe
   const rows = await photoRows(db, row.productId);
   const from = rows.findIndex((r) => r.id === photoId);
   if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' }; // ถูกลบระหว่างอ่านสองครั้ง
-  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  const m = movedOrder(
+    rows.map((r) => r.id),
+    from,
+    dir,
+  );
   if (!m) return { ok: true };
   await applyOrder(db, user, row.productId, rows, m.order, 'product.photo.move', { id: photoId, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };

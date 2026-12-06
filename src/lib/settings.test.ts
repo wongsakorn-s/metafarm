@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { contactSchema, contactToRows, courseSchema, courseToRows, DEFAULT_CONTACT, effectiveCourse, lineChatUrl, parseSettingRows, stripSampleMark, telHref } from './settings.ts';
+import {
+  contactSchema,
+  contactToRows,
+  courseSchema,
+  courseToRows,
+  DEFAULT_CONTACT,
+  effectiveCourse,
+  lineChatUrl,
+  parseSettingRows,
+  stripSampleMark,
+  telHref,
+} from './settings.ts';
 
 const parse = <S extends { safeParse: (v: unknown) => any }>(s: S, o: Record<string, string>) => s.safeParse(o);
 
@@ -11,11 +22,20 @@ describe('parseSettingRows', () => {
     expect(s.courses).toEqual({});
   });
   it('ค่าที่บันทึกแล้วชนะค่าเริ่มต้น แม้เป็นค่าว่าง (ว่าง = ซ่อนช่องทางนั้น ไม่กลับไปใช้ตัวอย่าง)', () => {
-    const s = parseSettingRows([{ key: 'contact.lineId', value: '@farm' }, { key: 'contact.phone', value: '' }, { key: 'contact.confirmed', value: '1' }]);
+    const s = parseSettingRows([
+      { key: 'contact.lineId', value: '@farm' },
+      { key: 'contact.phone', value: '' },
+      { key: 'contact.confirmed', value: '1' },
+    ]);
     expect(s.contact).toMatchObject({ lineId: '@farm', phone: '', confirmed: true, facebookUrl: DEFAULT_CONTACT.facebookUrl });
   });
   it('อ่านค่าหลักสูตร', () => {
-    const s = parseSettingRows([{ key: 'course.hive-splitting.priceThb', value: '1800' }, { key: 'course.hive-splitting.duration', value: '1 วัน' }, { key: 'course.hive-splitting.confirmed', value: '1' }, { key: 'junk.key', value: 'x' }]);
+    const s = parseSettingRows([
+      { key: 'course.hive-splitting.priceThb', value: '1800' },
+      { key: 'course.hive-splitting.duration', value: '1 วัน' },
+      { key: 'course.hive-splitting.confirmed', value: '1' },
+      { key: 'junk.key', value: 'x' },
+    ]);
     expect(s.courses['hive-splitting']).toEqual({ priceThb: 1800, duration: '1 วัน', confirmed: true });
   });
 });
@@ -53,7 +73,13 @@ describe('helpers', () => {
 });
 
 describe('contactSchema', () => {
-  const ok = { lineId: '@metafarm', phone: '081-234-5678', facebookUrl: 'https://www.facebook.com/metafarm', mapUrl: 'https://maps.app.goo.gl/abc123', confirmed: 'on' };
+  const ok = {
+    lineId: '@metafarm',
+    phone: '081-234-5678',
+    facebookUrl: 'https://www.facebook.com/metafarm',
+    mapUrl: 'https://maps.app.goo.gl/abc123',
+    confirmed: 'on',
+  };
   it('รับค่าที่ถูกต้องและแปลงเป็นแถว', () => {
     const r = parse(contactSchema, ok);
     expect(r.success).toBe(true);
@@ -65,9 +91,16 @@ describe('contactSchema', () => {
     expect(parse(contactSchema, { ...ok, lineId: '' }).success).toBe(true); // มีเบอร์ก็พอ
   });
   it.each([
-    [{ lineId: 'ไลน์ฉัน' }], [{ lineId: 'a' }], [{ phone: 'abc' }], [{ phone: '12-34' }],
-    [{ facebookUrl: 'http://facebook.com/x' }], [{ facebookUrl: 'https://evil.example/facebook.com' }], [{ facebookUrl: 'javascript:alert(1)' }], [{ facebookUrl: 'https://facebook.com.evil.example/x' }],
-    [{ mapUrl: 'https://evil.example/maps' }], [{ mapUrl: 'data:text/html,<script>' }],
+    [{ lineId: 'ไลน์ฉัน' }],
+    [{ lineId: 'a' }],
+    [{ phone: 'abc' }],
+    [{ phone: '12-34' }],
+    [{ facebookUrl: 'http://facebook.com/x' }],
+    [{ facebookUrl: 'https://evil.example/facebook.com' }],
+    [{ facebookUrl: 'javascript:alert(1)' }],
+    [{ facebookUrl: 'https://facebook.com.evil.example/x' }],
+    [{ mapUrl: 'https://evil.example/maps' }],
+    [{ mapUrl: 'data:text/html,<script>' }],
   ])('ปฏิเสธค่าที่ไม่ปลอดภัย/ไม่ถูกต้อง %j', (bad) => {
     expect(parse(contactSchema, { ...ok, ...bad }).success).toBe(false);
   });
@@ -81,7 +114,11 @@ describe('courseSchema', () => {
   it('ราคาเป็นจำนวนเต็ม ≥ 1 และต้องมีระยะเวลา', () => {
     const r = parse(courseSchema, { slug: 'hive-splitting', priceThb: '1800', duration: '1 วัน', confirmed: 'on' });
     expect(r.success).toBe(true);
-    expect(courseToRows(r.data)).toEqual([{ key: 'course.hive-splitting.priceThb', value: '1800' }, { key: 'course.hive-splitting.duration', value: '1 วัน' }, { key: 'course.hive-splitting.confirmed', value: '1' }]);
+    expect(courseToRows(r.data)).toEqual([
+      { key: 'course.hive-splitting.priceThb', value: '1800' },
+      { key: 'course.hive-splitting.duration', value: '1 วัน' },
+      { key: 'course.hive-splitting.confirmed', value: '1' },
+    ]);
     for (const bad of [{ priceThb: '0' }, { priceThb: '-5' }, { priceThb: '12.5' }, { priceThb: '' }, { duration: '' }, { slug: '../x' }])
       expect(parse(courseSchema, { slug: 'hive-splitting', priceThb: '100', duration: '1 วัน', ...bad }).success).toBe(false);
   });

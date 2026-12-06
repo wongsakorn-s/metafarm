@@ -76,17 +76,35 @@ export async function ingestImages(bucket: R2Bucket, files: File[], plan: Ingest
 
   for (const [i, file] of files.entries()) {
     const name = file.name || `ไฟล์ที่ ${i + 1}`;
-    if (i >= MAX_FILES_PER_REQUEST) { skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` }); continue; }
-    if (file.size === 0) { skipped.push({ name, reason: 'ไฟล์ว่าง' }); continue; }
-    if (file.size > MAX_UPLOAD_BYTES) { skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }); continue; }
+    if (i >= MAX_FILES_PER_REQUEST) {
+      skipped.push({ name, reason: `ครั้งละไม่เกิน ${MAX_FILES_PER_REQUEST} ไฟล์` });
+      continue;
+    }
+    if (file.size === 0) {
+      skipped.push({ name, reason: 'ไฟล์ว่าง' });
+      continue;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      skipped.push({ name, reason: `ใหญ่เกิน ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` });
+      continue;
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = detectImageType(bytes);
-    if (!type) { skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' }); continue; }
+    if (!type) {
+      skipped.push({ name, reason: 'ไม่ใช่รูป JPEG/PNG/WebP' });
+      continue;
+    }
 
     const key = plan.keyFor(plan.batch ? `${plan.batch}-${i}` : crypto.randomUUID(), type.ext);
-    if (plan.batch && (await plan.exists(key))) { added++; continue; } // บันทึกไว้แล้วจากครั้งก่อน — นับว่าสำเร็จ ไม่ใช้ช่องเพิ่ม
-    if (slots <= 0) { skipped.push({ name, reason: plan.fullReason }); continue; }
+    if (plan.batch && (await plan.exists(key))) {
+      added++;
+      continue;
+    } // บันทึกไว้แล้วจากครั้งก่อน — นับว่าสำเร็จ ไม่ใช้ช่องเพิ่ม
+    if (slots <= 0) {
+      skipped.push({ name, reason: plan.fullReason });
+      continue;
+    }
 
     await bucket.put(key, stripMetadata(bytes), { httpMetadata: { contentType: type.mime } });
     await putVariants(bucket, key, plan.thumbs[i], plan.mediums[i]);
@@ -94,11 +112,16 @@ export async function ingestImages(bucket: R2Bucket, files: File[], plan: Ingest
       await plan.save(key, order);
     } catch (e) {
       // คำขอชุดเดิมที่มาพร้อมกันบันทึกคีย์นี้ไปแล้ว (ชน unique r2_key) → ไฟล์ใน R2 เป็นของแถวนั้น ห้ามลบ
-      if (plan.batch && (await plan.exists(key))) { added++; continue; }
+      if (plan.batch && (await plan.exists(key))) {
+        added++;
+        continue;
+      }
       await deleteKeyFiles(bucket, key); // ไม่ทิ้งไฟล์ค้างใน R2 ถ้าบันทึกฐานข้อมูลไม่สำเร็จ
       throw e;
     }
-    added++; slots--; order += plan.step;
+    added++;
+    slots--;
+    order += plan.step;
   }
   return { added, skipped };
 }
@@ -188,7 +211,10 @@ export async function setVideo(db: Db, bucket: R2Bucket, user: SessionUser, hive
   const input = urlOrId.trim();
   const id = input ? parseYoutubeId(input) : null;
   if (input && !id) return { ok: false, error: 'ลิงก์ YouTube ไม่ถูกต้อง (วางลิงก์ youtube.com/watch?v=… หรือ youtu.be/…)' };
-  const old = await db.select({ key: hiveMedia.r2Key }).from(hiveMedia).where(and(eq(hiveMedia.hiveId, hive.id), eq(hiveMedia.kind, 'video')));
+  const old = await db
+    .select({ key: hiveMedia.r2Key })
+    .from(hiveMedia)
+    .where(and(eq(hiveMedia.hiveId, hive.id), eq(hiveMedia.kind, 'video')));
   const stmts: BatchItem<'sqlite'>[] = [
     db.delete(hiveMedia).where(and(eq(hiveMedia.hiveId, hive.id), eq(hiveMedia.kind, 'video'))),
     ...(id ? [db.insert(hiveMedia).values({ hiveId: hive.id, kind: 'video' as const, youtubeId: id, sortOrder: 0 })] : []),
@@ -208,8 +234,11 @@ export function saleReadiness(media: MediaRow[]) {
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 const photoRows = (db: Db, hiveId: number, kind: ImageKind) =>
-  db.select({ id: hiveMedia.id, sortOrder: hiveMedia.sortOrder }).from(hiveMedia)
-    .where(and(eq(hiveMedia.hiveId, hiveId), eq(hiveMedia.kind, kind), isNotNull(hiveMedia.r2Key))).orderBy(asc(hiveMedia.sortOrder), asc(hiveMedia.id));
+  db
+    .select({ id: hiveMedia.id, sortOrder: hiveMedia.sortOrder })
+    .from(hiveMedia)
+    .where(and(eq(hiveMedia.hiveId, hiveId), eq(hiveMedia.kind, kind), isNotNull(hiveMedia.r2Key)))
+    .orderBy(asc(hiveMedia.sortOrder), asc(hiveMedia.id));
 
 /** เรียงเลขใหม่ทั้งชุดตามลำดับที่ส่งมา (0,1,2…) — เขียนทุกรูปทุกครั้ง ไม่มีเลขซ้ำแม้สองเครื่องเรียงพร้อมกัน (ดู gallery.ts) */
 async function applyOrder(db: Db, user: SessionUser, hive: Hive, rows: { id: number; sortOrder: number }[], order: number[], action: string, diff: unknown) {
@@ -225,20 +254,34 @@ async function applyOrder(db: Db, user: SessionUser, hive: Hive, rows: { id: num
 /** ลากวางเรียงรูป: ids = ลำดับใหม่ (รูปแรกก่อน) · รูปที่ไม่อยู่ในรายการ (เพิ่งอัปโหลด) ต่อท้าย · id ของรังอื่น/ที่ลบแล้วถูกข้าม */
 export async function reorderHiveMedia(db: Db, user: SessionUser, hive: Hive, kind: ImageKind, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await photoRows(db, hive.id, kind);
-  const next = reorderedIds(rows.map((r) => r.id), ids, false); // รูปใหม่ (ไม่อยู่ในรายการ) ต่อท้าย
+  const next = reorderedIds(
+    rows.map((r) => r.id),
+    ids,
+    false,
+  ); // รูปใหม่ (ไม่อยู่ในรายการ) ต่อท้าย
   if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
   await applyOrder(db, user, hive, rows, next.order, 'media.reorder', { kind, count: next.picked });
   return { ok: true };
 }
 
 /** เลื่อนทีละตำแหน่ง/ไปบนสุด — ใช้เมื่อไม่มี JavaScript */
-export async function moveHiveMedia(db: Db, user: SessionUser, hive: Hive, mediaId: number, dir: 'up' | 'down' | 'top'): Promise<{ ok: boolean; error?: string }> {
+export async function moveHiveMedia(
+  db: Db,
+  user: SessionUser,
+  hive: Hive,
+  mediaId: number,
+  dir: 'up' | 'down' | 'top',
+): Promise<{ ok: boolean; error?: string }> {
   const target = await db.query.hiveMedia.findFirst({ where: and(eq(hiveMedia.id, mediaId), eq(hiveMedia.hiveId, hive.id)), columns: { kind: true } });
   if (!target || (target.kind !== 'passport' && target.kind !== 'sale')) return { ok: false, error: 'ไม่พบรูปนี้ในรังนี้' };
   const rows = await photoRows(db, hive.id, target.kind);
   const from = rows.findIndex((r) => r.id === mediaId);
   if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ในรังนี้' };
-  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  const m = movedOrder(
+    rows.map((r) => r.id),
+    from,
+    dir,
+  );
   if (!m) return { ok: true };
   await applyOrder(db, user, hive, rows, m.order, 'media.move', { kind: target.kind, id: mediaId, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };

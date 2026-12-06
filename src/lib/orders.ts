@@ -18,7 +18,13 @@ export const orderStatusClass: Record<OrderStatus, string> = {
   fulfilled: 'bg-slate-200 text-slate-700',
   cancelled: 'bg-red-50 text-danger',
 };
-export const channelLabel: Record<(typeof ORDER_CHANNELS)[number], string> = { line: 'LINE', facebook: 'Facebook / Messenger', phone: 'โทรศัพท์', farm: 'ที่ฟาร์ม', other: 'อื่น ๆ' };
+export const channelLabel: Record<(typeof ORDER_CHANNELS)[number], string> = {
+  line: 'LINE',
+  facebook: 'Facebook / Messenger',
+  phone: 'โทรศัพท์',
+  farm: 'ที่ฟาร์ม',
+  other: 'อื่น ๆ',
+};
 export const payMethodLabel: Record<(typeof PAY_METHODS)[number], string> = { transfer: 'โอนเข้าบัญชี', promptpay: 'พร้อมเพย์ / QR', cash: 'เงินสด', other: 'อื่น ๆ' };
 export const shipMethodLabel: Record<(typeof SHIP_METHODS)[number], string> = {
   pickup: 'มารับที่ฟาร์ม',
@@ -64,13 +70,22 @@ export function nextSeq(existingCodes: string[]): number {
   return existingCodes.reduce((m, c) => Math.max(m, Number(/-(\d+)$/.exec(c)?.[1] ?? 0)), 0) + 1;
 }
 
-export interface LineItem { label: string; qty: number; unitPrice: number }
+export interface LineItem {
+  label: string;
+  qty: number;
+  unitPrice: number;
+}
 export const subtotal = (items: LineItem[]) => items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
 export const orderTotal = (items: LineItem[], shipFee: number) => subtotal(items) + shipFee;
 
 const baht = (n: number) => `${n.toLocaleString('th-TH')} บาท`;
 /** ข้อความสรุปออเดอร์สำหรับคัดลอกไปวางในแชตกับลูกค้า (LINE / Messenger) */
-export function orderSummaryText(o: { code: string; status: OrderStatus; shipFee: number; shipMethod: keyof typeof shipMethodLabel; trackingNo?: string | null }, items: LineItem[], farmName: string, paymentInfo?: string): string {
+export function orderSummaryText(
+  o: { code: string; status: OrderStatus; shipFee: number; shipMethod: keyof typeof shipMethodLabel; trackingNo?: string | null },
+  items: LineItem[],
+  farmName: string,
+  paymentInfo?: string,
+): string {
   const lines = [`สรุปออเดอร์ ${o.code} · ${farmName}`, ''];
   for (const i of items) lines.push(`• ${i.label}${i.qty > 1 ? ` × ${i.qty}` : ''} = ${baht(i.qty * i.unitPrice)}`);
   if (o.shipFee > 0) lines.push(`• ค่าส่ง = ${baht(o.shipFee)}`);
@@ -87,7 +102,10 @@ const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefi
 const opt = <T extends z.ZodType>(s: T) => z.preprocess(blank, s.optional());
 /** จำนวนเงินบาท · ช่องว่าง = 0 */
 const money = (msg = 'ต้องเป็นจำนวนเต็มบาท ไม่ติดลบ') => z.preprocess((v) => blank(v) ?? 0, z.coerce.number(msg).int(msg).min(0, msg).max(10_000_000, 'มากเกินไป'));
-const date = z.preprocess(blank, z.iso.date('วันที่ไม่ถูกต้อง').refine((d) => d <= todayBangkok(), 'วันที่ต้องไม่เกินวันนี้'));
+const date = z.preprocess(
+  blank,
+  z.iso.date('วันที่ไม่ถูกต้อง').refine((d) => d <= todayBangkok(), 'วันที่ต้องไม่เกินวันนี้'),
+);
 const phone = opt(z.string().refine((s) => /^[0-9+\-\s()]{8,20}$/.test(s) && s.replace(/\D/g, '').length >= 8, 'เบอร์โทรไม่ถูกต้อง (เช่น 081-234-5678)'));
 
 export const customerSchema = z.object({
@@ -126,7 +144,16 @@ export const newOrderSchema = z
     paidNow: z.preprocess((v) => v === 'on' || v === '1', z.boolean()),
     payMethod: opt(z.enum(PAY_METHODS)),
     idem: opt(z.string().min(8).max(64)),
-    items: z.array(z.object({ kind: z.enum(['variant', 'hive']), id: z.number().int().positive(), qty: z.number().int().min(1).max(10_000), unitPrice: z.number().int().min(0).max(10_000_000) })).min(1, 'เลือกสินค้าอย่างน้อย 1 รายการ'),
+    items: z
+      .array(
+        z.object({
+          kind: z.enum(['variant', 'hive']),
+          id: z.number().int().positive(),
+          qty: z.number().int().min(1).max(10_000),
+          unitPrice: z.number().int().min(0).max(10_000_000),
+        }),
+      )
+      .min(1, 'เลือกสินค้าอย่างน้อย 1 รายการ'),
   })
   .superRefine((d, ctx) => {
     if (d.customerMode === 'existing' && !d.customerId) ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'เลือกลูกค้า หรือเลือก "ลูกค้าใหม่"' });
@@ -135,7 +162,10 @@ export const newOrderSchema = z
   });
 
 /** อ่านรายการสินค้าจากฟอร์ม · คืน error ต่อช่อง ถ้าจำนวน/ราคาไม่ถูกต้อง */
-export function parseOrderItems(form: Record<string, string>): { items: { kind: 'variant' | 'hive'; id: number; qty: number; unitPrice: number }[]; errors: Record<string, string> } {
+export function parseOrderItems(form: Record<string, string>): {
+  items: { kind: 'variant' | 'hive'; id: number; qty: number; unitPrice: number }[];
+  errors: Record<string, string>;
+} {
   const items: { kind: 'variant' | 'hive'; id: number; qty: number; unitPrice: number }[] = [];
   const errors: Record<string, string> = {};
   const int = (s: string | undefined) => (s == null || s.trim() === '' ? NaN : Number(s));
@@ -145,15 +175,24 @@ export function parseOrderItems(form: Record<string, string>): { items: { kind: 
       const qty = int(v);
       if (v.trim() === '' || qty === 0) continue;
       const price = int(form[`price_v${m[1]}`]);
-      if (!Number.isInteger(qty) || qty < 0) { errors[k] = 'จำนวนต้องเป็นจำนวนเต็ม'; continue; }
-      if (!Number.isInteger(price) || price < 0) { errors[`price_v${m[1]}`] = 'ราคาไม่ถูกต้อง'; continue; }
+      if (!Number.isInteger(qty) || qty < 0) {
+        errors[k] = 'จำนวนต้องเป็นจำนวนเต็ม';
+        continue;
+      }
+      if (!Number.isInteger(price) || price < 0) {
+        errors[`price_v${m[1]}`] = 'ราคาไม่ถูกต้อง';
+        continue;
+      }
       items.push({ kind: 'variant', id: Number(m[1]), qty, unitPrice: price });
       continue;
     }
     m = /^hive_(\d+)$/.exec(k);
     if (m && (v === 'on' || v === '1')) {
       const price = int(form[`price_h${m[1]}`]);
-      if (!Number.isInteger(price) || price < 0) { errors[`price_h${m[1]}`] = 'ราคาไม่ถูกต้อง'; continue; }
+      if (!Number.isInteger(price) || price < 0) {
+        errors[`price_h${m[1]}`] = 'ราคาไม่ถูกต้อง';
+        continue;
+      }
       items.push({ kind: 'hive', id: Number(m[1]), qty: 1, unitPrice: price });
     }
   }

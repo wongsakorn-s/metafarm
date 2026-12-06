@@ -35,35 +35,47 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
 
   <nav aria-label="หมวดรูป" class="scroll-fade -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
     {sections.map((s) => (
-      <a href={`#${s.key}`} class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 font-medium hover:bg-palm-50">
-        <Icon name={s.icon} class="size-5 text-palm-700" />{s.navLabel ?? s.label}
+      <a
+        href={`#${s.key}`}
+        class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 font-medium hover:bg-palm-50"
+      >
+        <Icon name={s.icon} class="size-5 text-palm-700" />
+        {s.navLabel ?? s.label}
       </a>
     ))}
   </nav>
 
   {sections.map((s, si) => (
     <section id={s.key} class="mt-10 scroll-mt-20" aria-labelledby={`${s.key}-h`}>
-      <h2 id={`${s.key}-h`} class="flex items-center gap-2 text-2xl font-bold"><Icon name={s.icon} class="size-6 text-palm-700" />{s.label}</h2>
+      <h2 id={`${s.key}-h`} class="flex items-center gap-2 text-2xl font-bold">
+        <Icon name={s.icon} class="size-6 text-palm-700" />
+        {s.label}
+      </h2>
       <p class="mt-1 text-muted">{s.hint}</p>
       {/* หมวดที่ยังไม่มีรูป: ข้อความสั้นกล่องเดียว (เดิมกรอบรูปว่าง 3 ช่อง ดูเหมือนเว็บเสีย — รีวิว UX 2026-10-18) */}
       {s.photos.length > 0 ? (
         <div data-zoom-group>
           <ul class:list={['mt-4', grid]}>
-            {s.photos.slice(0, s.shown).map((p, i) => <GalleryTile photo={p} label={s.label} eager={si === 0 && i < 2} first={si === 0 && i === 0} low={si > 0 || i >= LOW_FROM} />)}
+            {s.photos.slice(0, s.shown).map((p, i) => (
+              <GalleryTile photo={p} label={s.label} eager={si === 0 && i < 2} first={si === 0 && i === 0} low={si > 0 || i >= LOW_FROM} />
+            ))}
           </ul>
           {/* รูปที่เหลือซ่อนไว้ในกล่องพับ — เบราว์เซอร์ไม่โหลดรูปในกล่องที่ยังปิด หน้าเลยเบาลง (ไม่ต้องใช้ JS) */}
           {s.photos.length > s.shown && (
             <details class="mt-4">
               <summary class="btn-ghost disclosure min-h-11 w-full justify-center sm:w-auto sm:justify-start">ดูรูปเพิ่มอีก {s.photos.length - s.shown} รูป</summary>
               <ul class:list={[grid, 'mt-4']}>
-                {s.photos.slice(s.shown).map((p) => <GalleryTile photo={p} label={s.label} low />)}
+                {s.photos.slice(s.shown).map((p) => (
+                  <GalleryTile photo={p} label={s.label} low />
+                ))}
               </ul>
             </details>
           )}
         </div>
       ) : (
         <p class="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-4 py-5 text-muted">
-          <Icon name="image" class="size-6 shrink-0 text-palm-700" />ยังไม่มีรูปในหมวดนี้ เรากำลังทยอยเพิ่มรูปจากฟาร์ม
+          <Icon name="image" class="size-6 shrink-0 text-palm-700" />
+          ยังไม่มีรูปในหมวดนี้ เรากำลังทยอยเพิ่มรูปจากฟาร์ม
         </p>
       )}
     </section>

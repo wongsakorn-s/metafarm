@@ -22,7 +22,10 @@ export function ipBucket(ip: string): string {
   const h = head ? head.split(':') : [];
   const t = tail ? tail.split(':') : [];
   const groups = tail === undefined ? h : [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
-  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
 }
 
 /** ข้อความดิบของแต่ละกุญแจ (hash ก่อนเก็บ) — pair ใช้รูปแบบเดิม (อีเมล|IP) จึงนับต่อจากข้อมูลที่มีอยู่ได้ */

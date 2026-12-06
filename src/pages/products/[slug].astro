@@ -27,7 +27,9 @@ const videoPoster = product?.video?.key
   ? `/video/${posterKeyOf(product.video.key)}`
   : product?.video?.youtubeId
     ? `https://i.ytimg.com/vi/${product.video.youtubeId}/hqdefault.jpg`
-    : (product?.photos[0] ? `/img/${product.photos[0].key}` : image);
+    : product?.photos[0]
+      ? `/img/${product.photos[0].key}`
+      : image;
 const cheapest = product ? Math.min(...product.variants.map((v) => v.priceThb)) : 0;
 // ราคาตัวอย่างไม่ใส่ในคำอธิบาย (ผลค้นหา/การแชร์) — ไม่มีป้าย "ราคาตัวอย่าง" กำกับเหมือนบนหน้าเว็บ
 const anySample = product?.variants.some((v) => v.priceIsSample) ?? false;
@@ -38,7 +40,14 @@ const jsonLd = product
         product.variants.map((v) => ({ name: variantName(v.label, v.sizeMl, ' '), priceThb: v.priceThb, confirmed: !v.priceIsSample, inStock: v.inStock })),
         Astro.url.origin,
       ),
-      breadcrumbLd([['หน้าแรก', '/'], ['สินค้า', '/products'], [product.name, `/products/${product.slug}`]], Astro.url.origin),
+      breadcrumbLd(
+        [
+          ['หน้าแรก', '/'],
+          ['สินค้า', '/products'],
+          [product.name, `/products/${product.slug}`],
+        ],
+        Astro.url.origin,
+      ),
     ]
   : undefined;
 ---
@@ -48,7 +57,14 @@ const jsonLd = product
     <NotFound icon="honey" title="ไม่พบสินค้านี้" href="/products" linkLabel="ดูสินค้าทั้งหมด" />
   </PublicLayout>
 ) : (
-  <PublicLayout title={product.name} description={anySample ? (product.description ?? product.name) : `${product.description ?? product.name} ราคาเริ่มต้น ${formatPrice(cheapest)}`} lineMessage={orderMessage(product.name)} active="products" ogImage={product.imageKey ? image : undefined} jsonLd={jsonLd}>
+  <PublicLayout
+    title={product.name}
+    description={anySample ? (product.description ?? product.name) : `${product.description ?? product.name} ราคาเริ่มต้น ${formatPrice(cheapest)}`}
+    lineMessage={orderMessage(product.name)}
+    active="products"
+    ogImage={product.imageKey ? image : undefined}
+    jsonLd={jsonLd}
+  >
     <Breadcrumbs items={[{ label: 'หน้าแรก', href: '/' }, { label: 'สินค้า', href: '/products' }, { label: product.name }]} />
     <div class="grid gap-6 md:grid-cols-[1fr_1.1fr]" data-gallery>
       <div data-zoom-group>
@@ -73,13 +89,15 @@ const jsonLd = product
 
         <ul class="mt-5 space-y-3">
           {product.variants.map((v) => {
-            const msg = (orderMessage(product.name, { variant: variantName(v.label, v.sizeMl, ' '), price: v.priceThb, sample: v.priceIsSample }));
+            const msg = orderMessage(product.name, { variant: variantName(v.label, v.sizeMl, ' '), price: v.priceThb, sample: v.priceIsSample });
             const stock = stockLabel(v.inStock);
             return (
               <li class="card">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 class="text-lg font-semibold">{variantName(v.label, v.sizeMl)}</h2>
-                  <p data-num class="text-2xl font-bold text-palm-700">{formatPrice(v.priceThb)} <span class="block text-right text-[0.8125rem] font-normal text-muted">{SHIPPING_NOTE}</span></p>
+                  <p data-num class="text-2xl font-bold text-palm-700">
+                    {formatPrice(v.priceThb)} <span class="block text-right text-[0.8125rem] font-normal text-muted">{SHIPPING_NOTE}</span>
+                  </p>
                 </div>
                 <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
                   <span class:list={['badge', stock.tone]}>{stock.text}</span>
@@ -94,6 +112,8 @@ const jsonLd = product
         </ul>
       </section>
     </div>
-    <div class="mt-10"><HowToOrder buttons={false} message={orderMessage(product.name)} /></div>
+    <div class="mt-10">
+      <HowToOrder buttons={false} message={orderMessage(product.name)} />
+    </div>
   </PublicLayout>
 )}

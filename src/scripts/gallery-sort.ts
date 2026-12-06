@@ -40,14 +40,17 @@ let saving = false;
 /** จัดลำดับ DOM ให้ตรงกับลำดับที่ให้มา (รายการที่ไม่มี li บนหน้าจะข้าม) */
 function arrange(ul: HTMLElement, order: string[]) {
   const byId = new Map([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].map((n) => [n.dataset.photoId!, n]));
-  order.forEach((id) => { const n = byId.get(id); if (n) ul.appendChild(n); });
+  order.forEach((id) => {
+    const n = byId.get(id);
+    if (n) ul.appendChild(n);
+  });
 }
 
 /** ย้าย li ไปวางก่อนรายการที่อยู่ถัดจากมันในลำดับ order (ขยับเฉพาะรูปที่ลาก) */
 function moveTo(ul: HTMLElement, li: HTMLElement, order: string[]) {
   const i = order.indexOf(li.dataset.photoId!);
   const nextId = order[i + 1];
-  const next = nextId ? [...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].find((n) => n.dataset.photoId === nextId) ?? null : null;
+  const next = nextId ? ([...ul.querySelectorAll<HTMLElement>(':scope > li[data-photo-id]')].find((n) => n.dataset.photoId === nextId) ?? null) : null;
   ul.insertBefore(li, next);
 }
 
@@ -62,7 +65,13 @@ async function save(ul: HTMLElement, before: string[]): Promise<void> {
     fd.set('intent', 'reorder');
     fd.set('category', ul.dataset.category!);
     fd.set('order', orderPayload(after));
-    const r = await fetch(location.pathname, { method: 'POST', body: fd, headers: { Accept: 'application/json' }, credentials: 'same-origin', redirect: 'manual' });
+    const r = await fetch(location.pathname, {
+      method: 'POST',
+      body: fd,
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      redirect: 'manual',
+    });
     // เซสชันหมดอายุ = ถูกส่งไปหน้าล็อกอิน (redirect) ถือว่าไม่สำเร็จ
     if (r.type === 'opaqueredirect' || r.redirected) throw new Error('เซสชันหมดอายุ — เข้าสู่ระบบใหม่แล้วลองอีกครั้ง');
     const j = (await r.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
@@ -90,14 +99,23 @@ function placeNear(ul: HTMLElement, li: HTMLElement, target: HTMLElement) {
 function startPointerDrag(ul: HTMLElement, li: HTMLElement, e: PointerEvent) {
   const before = idsOf(ul);
   const rect = li.getBoundingClientRect();
-  const offX = e.clientX - rect.left, offY = e.clientY - rect.top;
+  const offX = e.clientX - rect.left,
+    offY = e.clientY - rect.top;
 
   // รูปลอยตามนิ้ว (สำเนาที่กดไม่ได้) · ตัวจริงจางลงเป็นช่องว่างบอกตำแหน่งที่จะวาง
   const ghost = li.cloneNode(true) as HTMLElement;
   ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
-  Object.assign(ghost.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, zIndex: '60', pointerEvents: 'none', margin: '0' });
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    zIndex: '60',
+    pointerEvents: 'none',
+    margin: '0',
+  });
   ghost.classList.add('opacity-90', 'shadow-xl', 'ring-2', 'ring-palm-500', 'rounded-xl', 'bg-surface', 'scale-[1.03]');
   document.body.appendChild(ghost);
   li.classList.add('opacity-30');
@@ -110,7 +128,10 @@ function startPointerDrag(ul: HTMLElement, li: HTMLElement, e: PointerEvent) {
   document.body.appendChild(overlay);
   overlay.setPointerCapture(e.pointerId);
 
-  let x = e.clientX, y = e.clientY, raf = 0, done = false;
+  let x = e.clientX,
+    y = e.clientY,
+    raf = 0,
+    done = false;
 
   const frame = () => {
     if (done) return;
@@ -120,13 +141,18 @@ function startPointerDrag(ul: HTMLElement, li: HTMLElement, e: PointerEvent) {
     else if (y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((y - (window.innerHeight - edge)) / 6));
     ghost.style.left = `${x - offX}px`;
     ghost.style.top = `${y - offY}px`;
-    const under = document.elementsFromPoint(x, y).find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('li[data-photo-id]') && n.parentElement === ul);
+    const under = document
+      .elementsFromPoint(x, y)
+      .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('li[data-photo-id]') && n.parentElement === ul);
     if (under) placeNear(ul, li, under);
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
 
-  const move = (ev: PointerEvent) => { x = ev.clientX; y = ev.clientY; };
+  const move = (ev: PointerEvent) => {
+    x = ev.clientX;
+    y = ev.clientY;
+  };
   const finish = (cancel: boolean) => {
     if (done) return;
     done = true;
@@ -178,14 +204,26 @@ function attachKeyboard(ul: HTMLElement, handle: HTMLButtonElement) {
       return;
     }
     if (!grabbed) return;
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(false); return; }
-    if (e.key === 'Escape') { e.preventDefault(); drop(true); return; }
-    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp', fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      drop(false);
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      drop(true);
+      return;
+    }
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp',
+      fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
     if (!back && !fwd) return;
     e.preventDefault();
     const total = idsOf(ul).length;
     const next = stepOrder(idsOf(ul), grabbed.li.dataset.photoId!, back ? -1 : 1);
-    if (!next) { say(`รูปอยู่ที่ตำแหน่ง ${position()} สุดทางแล้ว`); return; }
+    if (!next) {
+      say(`รูปอยู่ที่ตำแหน่ง ${position()} สุดทางแล้ว`);
+      return;
+    }
     moveTo(ul, grabbed.li, next);
     renumber(ul);
     handle.focus(); // ย้าย DOM แล้วโฟกัสหลุด → ดึงกลับ
@@ -193,7 +231,11 @@ function attachKeyboard(ul: HTMLElement, handle: HTMLButtonElement) {
   });
   // เสียโฟกัสจริง (กด Tab ไปที่อื่น) = ยกเลิก · แต่การย้าย <li> ใน DOM ทำให้เบราว์เซอร์ส่ง blur ชั่วคราวด้วย
   // จึงรอหนึ่งจังหวะ แล้วดูว่าโฟกัสกลับมาที่จุดจับแล้วหรือยัง (เรา focus() กลับให้หลังย้ายทุกครั้ง)
-  handle.addEventListener('blur', () => { setTimeout(() => { if (grabbed && document.activeElement !== handle) drop(true); }, 0); });
+  handle.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (grabbed && document.activeElement !== handle) drop(true);
+    }, 0);
+  });
 }
 
 document.querySelectorAll<HTMLElement>('ul[data-sortable]').forEach((ul) => {

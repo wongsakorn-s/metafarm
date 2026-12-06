@@ -24,9 +24,24 @@ const VIEWPORTS = {
 // ความกว้างที่ตรวจการเลื่อนแนวนอน
 const WIDTHS = [360, 390, 768, 900, 1024, 1280];
 const STATIC_PAGES = [
-  '/', '/gallery', '/products', '/products/hives', '/stingless-bee', '/honey', '/learn/research',
-  '/passport', '/passport?view=all', '/passport?view=bred', '/passport?view=sold', '/passport?view=active',
-  '/training', '/training/hive-splitting', '/farmstay', '/contact', '/privacy', '/ไม่มีหน้านี้',
+  '/',
+  '/gallery',
+  '/products',
+  '/products/hives',
+  '/stingless-bee',
+  '/honey',
+  '/learn/research',
+  '/passport',
+  '/passport?view=all',
+  '/passport?view=bred',
+  '/passport?view=sold',
+  '/passport?view=active',
+  '/training',
+  '/training/hive-splitting',
+  '/farmstay',
+  '/contact',
+  '/privacy',
+  '/ไม่มีหน้านี้',
 ];
 // รูปแบบรหัสรังที่สุ่มแสดงในหน้า /passport (ไม่เทียบข้ามการจับภาพ)
 const SAMPLE_PASSPORT = /^รัง [A-Z]+\d+$/;
@@ -61,19 +76,35 @@ async function capture(label) {
     const dir = join(SNAP, label, vk);
     mkdirSync(dir, { recursive: true });
     // ต้องส่งขนาดใน viewport (ไม่ใช่ width/height ระดับบนสุด — Playwright จะเงียบ ๆ ใช้ 1280×720 แทน)
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile ?? false, hasTouch: vp.hasTouch ?? false, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      isMobile: vp.isMobile ?? false,
+      hasTouch: vp.hasTouch ?? false,
+      deviceScaleFactor: 1,
+    });
     const page = await ctx.newPage();
     for (const path of pages) {
       const res = await page.goto(BASE + path, { waitUntil: 'load', timeout: 30000 }).catch((e) => ({ error: e.message.slice(0, 80) }));
-      if (res.error) { console.log(`ERR ${vk} ${path} ${res.error}`); continue; }
+      if (res.error) {
+        console.log(`ERR ${vk} ${path} ${res.error}`);
+        continue;
+      }
       await page.waitForTimeout(500);
       const width = await page.evaluate(() => window.innerWidth);
-      if (width !== vp.width) { console.log(`ขนาดจอผิด: ${vk} ได้ ${width}px (คาด ${vp.width}px)`); process.exit(2); }
+      if (width !== vp.width) {
+        console.log(`ขนาดจอผิด: ${vk} ได้ ${width}px (คาด ${vp.width}px)`);
+        process.exit(2);
+      }
       // ซ่อน dev toolbar ของ Astro ที่ลอยทับเนื้อหาตอนจับภาพ (เฉพาะโหมด dev)
       await page.addStyleTag({ content: 'astro-dev-toolbar{display:none !important}' });
       const text = await page.evaluate(() => {
         const parts = ['header', '#main', 'footer'].map((sel) => document.querySelector(sel)?.innerText ?? '');
-        return parts.join('\n').split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+        return parts
+          .join('\n')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .join('\n');
       });
       const name = slugify(path);
       writeFileSync(join(dir, `${name}.txt`), text + '\n', 'utf8');
@@ -101,17 +132,26 @@ async function capture(label) {
 
 // ข้อความ (บรรทัด) ที่ไม่ซ้ำ เพื่อเทียบว่าบรรทัดของ before ยังอยู่ใน after
 function linesOf(file) {
-  return readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 }
 
 function compare(before, after, allow) {
   const missing = [];
   for (const vk of Object.keys(VIEWPORTS)) {
     const dirB = join(SNAP, before, vk);
-    if (!existsSync(dirB)) { console.log(`ไม่พบ ${dirB}`); process.exit(2); }
+    if (!existsSync(dirB)) {
+      console.log(`ไม่พบ ${dirB}`);
+      process.exit(2);
+    }
     for (const f of readdirSync(dirB).filter((x) => x.endsWith('.txt'))) {
       const fileA = join(SNAP, after, vk, f);
-      if (!existsSync(fileA)) { missing.push(`[${vk}] ${f}: หน้านี้หายไปทั้งหน้า`); continue; }
+      if (!existsSync(fileA)) {
+        missing.push(`[${vk}] ${f}: หน้านี้หายไปทั้งหน้า`);
+        continue;
+      }
       const afterSet = new Set(linesOf(fileA));
       const isPassport = f.startsWith('passport');
       for (const line of linesOf(join(dirB, f))) {

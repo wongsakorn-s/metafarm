@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { detectImageType, exifOrientation, imageWidth, LIMITS, mediaKey, parseYoutubeId, remainingSlots, stripMetadata, uploadSummary, youtubeWatchUrl } from './media.ts';
+import {
+  detectImageType,
+  exifOrientation,
+  imageWidth,
+  LIMITS,
+  mediaKey,
+  parseYoutubeId,
+  remainingSlots,
+  stripMetadata,
+  uploadSummary,
+  youtubeWatchUrl,
+} from './media.ts';
 
 const bytes = (...n: number[]) => new Uint8Array(n);
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -34,10 +45,15 @@ describe('parseYoutubeId', () => {
     [`  https://youtu.be/${id}  `],
   ])('%s → ได้รหัส', (input) => expect(parseYoutubeId(input)).toBe(id));
 
-  it.each([[''], ['hello'], ['https://example.com/watch?v=dQw4w9WgXcQ'], ['https://youtube.com/watch?v=short'], ['https://www.youtube.com/'], ['javascript:alert(1)'], ['https://youtu.be/']])(
-    '%s → null',
-    (input) => expect(parseYoutubeId(input)).toBeNull(),
-  );
+  it.each([
+    [''],
+    ['hello'],
+    ['https://example.com/watch?v=dQw4w9WgXcQ'],
+    ['https://youtube.com/watch?v=short'],
+    ['https://www.youtube.com/'],
+    ['javascript:alert(1)'],
+    ['https://youtu.be/'],
+  ])('%s → null', (input) => expect(parseYoutubeId(input)).toBeNull());
   it('สร้างลิงก์ดูวิดีโอ', () => expect(youtubeWatchUrl(id)).toBe(`https://www.youtube.com/watch?v=${id}`));
 });
 
@@ -68,16 +84,43 @@ describe('stripMetadata (ลบพิกัด GPS และข้อมูล�
   /** EXIF ที่มีการหมุนรูป + ตัวชี้ GPS + ข้อความพิกัด */
   const exif = (orient: number, le: boolean) => {
     const w16 = (v: number) => (le ? [v & 0xff, v >> 8] : [v >> 8, v & 0xff]);
-    const w32 = (v: number) => (le ? [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff] : [(v >>> 24) & 0xff, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff]);
-    return [...txt('Exif\0\0'), ...txt(le ? 'II' : 'MM'), ...w16(42), ...w32(8), ...w16(2),
-      ...w16(0x0112), ...w16(3), ...w32(1), ...w16(orient), 0, 0,
-      ...w16(0x8825), ...w16(4), ...w32(1), ...w32(38),
-      ...w32(0), ...txt('GPS 12.95N 101.14E')];
+    const w32 = (v: number) =>
+      le ? [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff] : [(v >>> 24) & 0xff, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff];
+    return [
+      ...txt('Exif\0\0'),
+      ...txt(le ? 'II' : 'MM'),
+      ...w16(42),
+      ...w32(8),
+      ...w16(2),
+      ...w16(0x0112),
+      ...w16(3),
+      ...w32(1),
+      ...w16(orient),
+      0,
+      0,
+      ...w16(0x8825),
+      ...w16(4),
+      ...w32(1),
+      ...w32(38),
+      ...w32(0),
+      ...txt('GPS 12.95N 101.14E'),
+    ];
   };
   const tail = [0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd9];
   const jfif = seg(0xe0, [...txt('JFIF\0'), 1, 1, 0, 0, 1, 0, 1, 0, 0]);
   const dqt = seg(0xdb, [0, ...Array<number>(64).fill(7)]);
-  const jpeg = (orient: number, le = true) => new Uint8Array([0xff, 0xd8, ...jfif, ...seg(0xe1, exif(orient, le)), ...seg(0xe1, txt('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta GPSLatitude/>')), ...seg(0xed, txt('Photoshop 3.0\0IPTC')), ...seg(0xfe, txt('camera note')), ...dqt, ...tail]);
+  const jpeg = (orient: number, le = true) =>
+    new Uint8Array([
+      0xff,
+      0xd8,
+      ...jfif,
+      ...seg(0xe1, exif(orient, le)),
+      ...seg(0xe1, txt('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta GPSLatitude/>')),
+      ...seg(0xed, txt('Photoshop 3.0\0IPTC')),
+      ...seg(0xfe, txt('camera note')),
+      ...dqt,
+      ...tail,
+    ]);
 
   it('JPEG: ลบ EXIF (GPS) / XMP / IPTC / ความเห็น · เก็บส่วนภาพครบทุกไบต์', () => {
     const out = stripMetadata(jpeg(1));
@@ -114,7 +157,16 @@ describe('stripMetadata (ลบพิกัด GPS และข้อมูล�
     const chunk = (type: string, data: number[]) => [0, 0, (data.length >> 8) & 0xff, data.length & 0xff, ...txt(type), ...data, 1, 2, 3, 4];
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     const keep = [...chunk('IHDR', Array<number>(13).fill(1)), ...chunk('IDAT', [9, 9, 9])];
-    const out = stripMetadata(new Uint8Array([...sig, ...keep.slice(0, 25), ...chunk('tEXt', txt('Comment\0GPS here')), ...chunk('eXIf', exif(1, true)), ...keep.slice(25), ...chunk('IEND', [])]));
+    const out = stripMetadata(
+      new Uint8Array([
+        ...sig,
+        ...keep.slice(0, 25),
+        ...chunk('tEXt', txt('Comment\0GPS here')),
+        ...chunk('eXIf', exif(1, true)),
+        ...keep.slice(25),
+        ...chunk('IEND', []),
+      ]),
+    );
     expect([...out]).toEqual([...sig, ...keep, ...chunk('IEND', [])]);
   });
 
@@ -133,7 +185,8 @@ describe('imageWidth', () => {
     expect(imageWidth(jpeg)).toBe(800);
     const png = new Uint8Array([...sig, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x06, 0x40, 0, 0, 4, 0xb0]);
     expect(imageWidth(png)).toBe(1600);
-    const riff = (chunk: string, body: number[]) => new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, ...[...chunk].map((c) => c.charCodeAt(0)), 0, 0, 0, 0, ...body]);
+    const riff = (chunk: string, body: number[]) =>
+      new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, ...[...chunk].map((c) => c.charCodeAt(0)), 0, 0, 0, 0, ...body]);
     expect(imageWidth(riff('VP8X', [0, 0, 0, 0, 0x3f, 0x06, 0, 0x2b, 0x04, 0]))).toBe(1600);
     expect(imageWidth(riff('VP8L', [0x2f, 0x1f, 0x03, 0, 0]))).toBe(800);
     expect(imageWidth(riff('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, 0x20, 0x03, 0x58, 0x02]))).toBe(800);

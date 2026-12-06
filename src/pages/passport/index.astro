@@ -24,7 +24,11 @@ if (normalized) {
 const viewParam = Astro.url.searchParams.get('view') ?? '';
 const view = (HIVE_CATEGORIES as readonly string[]).includes(viewParam) ? (viewParam as HiveCategory) : null;
 const categoryHives = view ? await listHivesByCategory(db, view) : [];
-const statusBadge = { active: ['ยังเลี้ยงอยู่', 'bg-palm-100 text-palm-900'], sold: ['ขายแล้ว', 'bg-honey-100 text-honey-700'], collapsed: ['รังล่ม', 'bg-slate-200 text-slate-700'] } as const;
+const statusBadge = {
+  active: ['ยังเลี้ยงอยู่', 'bg-palm-100 text-palm-900'],
+  sold: ['ขายแล้ว', 'bg-honey-100 text-honey-700'],
+  collapsed: ['รังล่ม', 'bg-slate-200 text-slate-700'],
+} as const;
 // รังที่รูปและข้อมูลครบ สุ่มใหม่ทุกครั้ง (ไม่มีรังที่ครบ = ไม่แสดงส่วนนี้) — เฉพาะตอนไม่ได้เปิดด้วย ?view
 const photoHives = view ? [] : await getSampleHives(db, 8);
 // ไม่ cache: รังตัวอย่างสุ่มใหม่ทุกครั้งที่เปิดหน้า (รายการตามหมวดไม่สุ่ม แต่ก็ไม่ cache เพื่อให้ตัวเลขตรงกับหน้าแรกเสมอ)
@@ -36,18 +40,42 @@ Astro.response.headers.set('Cache-Control', 'no-cache');
     <PageHeader center title="สมุดพกชันโรง" lead={`ทุกรังของ ${site.name} มีรหัสประจำรังและบันทึกประวัติ: ที่มา, นางพญา, สายพันธุ์รังแม่ และการดูแลต่าง ๆ`} />
 
     <form method="get" class="card mt-6 text-left" role="search">
-      <label class="label" for="code">รหัสรัง</label>
+      <label class="label" for="code">
+        รหัสรัง
+      </label>
       <div class="flex gap-2">
-        <input class="field" id="code" name="code" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="เช่น A25 หรือ B12" value={raw} required />
-        <button class="btn-primary shrink-0" type="submit">ค้นหา</button>
+        <input
+          class="field"
+          id="code"
+          name="code"
+          inputmode="text"
+          autocapitalize="characters"
+          autocomplete="off"
+          placeholder="เช่น A25 หรือ B12"
+          value={raw}
+          required
+        />
+        <button class="btn-primary shrink-0" type="submit">
+          ค้นหา
+        </button>
       </div>
       <p class="hint mt-2">พิมพ์รหัสที่ติดอยู่ที่รัง หรือสแกน QR บนรังเพื่อดูได้ทันที</p>
-      {normalized && matches.length === 0 && <p class="error" role="alert">ไม่พบรหัส "{raw}" ลองตรวจตัวอักษรที่ติดอยู่ที่รังอีกครั้ง</p>}
+      {normalized && matches.length === 0 && (
+        <p class="error" role="alert">
+          ไม่พบรหัส "{raw}" ลองตรวจตัวอักษรที่ติดอยู่ที่รังอีกครั้ง
+        </p>
+      )}
       {matches.length > 0 && (
         <div class="mt-3">
           <p class="hint mb-2">รหัสที่ใกล้เคียง:</p>
           <ul class="flex flex-wrap gap-2">
-            {matches.map((m) => <li><a class="inline-flex min-h-11 items-center rounded-xl bg-palm-50 px-3 font-semibold text-palm-700 hover:bg-palm-100" href={`/passport/${m}`}>{m}</a></li>)}
+            {matches.map((m) => (
+              <li>
+                <a class="inline-flex min-h-11 items-center rounded-xl bg-palm-50 px-3 font-semibold text-palm-700 hover:bg-palm-100" href={`/passport/${m}`}>
+                  {m}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -56,13 +84,21 @@ Astro.response.headers.set('Cache-Control', 'no-cache');
 
   {view && (
     <section class="mx-auto mt-10 max-w-5xl" aria-labelledby="category-h">
-      <h2 id="category-h" class="text-center text-xl font-bold text-palm-700">{hiveCategoryTitle[view]} ({categoryHives.length})</h2>
+      <h2 id="category-h" class="text-center text-xl font-bold text-palm-700">
+        {hiveCategoryTitle[view]} ({categoryHives.length})
+      </h2>
       <p class="mt-1 text-center text-muted">กดที่รังเพื่อเปิดสมุดพก</p>
-      <p class="mt-4 text-center"><a class="underline" href="/passport">← กลับไปค้นหาด้วยรหัสรัง</a></p>
+      <p class="mt-4 text-center">
+        <a class="underline" href="/passport">
+          ← กลับไปค้นหาด้วยรหัสรัง
+        </a>
+      </p>
       {categoryHives.length > 0 ? (
         <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
           {categoryHives.map((h, i) => (
-            <li><HiveTile code={h.code} photoKey={h.key} badge={statusBadge[h.status as keyof typeof statusBadge]} eager={i < 2} /></li>
+            <li>
+              <HiveTile code={h.code} photoKey={h.key} badge={statusBadge[h.status as keyof typeof statusBadge]} eager={i < 2} />
+            </li>
           ))}
         </ul>
       ) : (
@@ -73,14 +109,17 @@ Astro.response.headers.set('Cache-Control', 'no-cache');
 
   {photoHives.length > 0 && (
     <section class="mx-auto mt-10 max-w-4xl" aria-labelledby="examples">
-      <h2 id="examples" class="text-center text-xl font-bold text-palm-700">ยังไม่มีรหัส? ลองดูรังในฟาร์ม</h2>
+      <h2 id="examples" class="text-center text-xl font-bold text-palm-700">
+        ยังไม่มีรหัส? ลองดูรังในฟาร์ม
+      </h2>
       <p class="mt-1 text-center text-muted">กดที่รูปเพื่อเปิดสมุดพกของรังนั้น</p>
       <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
         {photoHives.map((h, i) => (
-          <li><HiveTile code={h.code} photoKey={h.key} hint eager={!view && i < 2} /></li>
+          <li>
+            <HiveTile code={h.code} photoKey={h.key} hint eager={!view && i < 2} />
+          </li>
         ))}
       </ul>
     </section>
   )}
-
 </PublicLayout>

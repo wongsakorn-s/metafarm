@@ -48,16 +48,26 @@ const next = safeNext(Astro.url.searchParams.get('next'));
       </div>
       <form method="post" class="card space-y-4">
         <input type="hidden" name="next" value={next} />
-        {error && <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">{error}</p>}
+        {error && (
+          <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-danger">
+            {error}
+          </p>
+        )}
         <div>
-          <label class="label" for="email">อีเมล</label>
+          <label class="label" for="email">
+            อีเมล
+          </label>
           <input class="field" id="email" name="email" type="email" autocomplete="username" required value={email} autofocus />
         </div>
         <div>
-          <label class="label" for="password">รหัสผ่าน</label>
+          <label class="label" for="password">
+            รหัสผ่าน
+          </label>
           <input class="field" id="password" name="password" type="password" autocomplete="current-password" required />
         </div>
-        <button class="btn-primary w-full" type="submit">เข้าสู่ระบบ</button>
+        <button class="btn-primary w-full" type="submit">
+          เข้าสู่ระบบ
+        </button>
       </form>
     </main>
   </body>

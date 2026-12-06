@@ -1,15 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { afterSend, backoffMs, failureOf, isDue, MAX_SERVER_ERRORS, outcomeOf, pendingSummary, recordLabel, resetForRetry, sendOrder, stopsRun, timeoutFor, type Field, type OutboxItem } from './outbox-core.ts';
+import {
+  afterSend,
+  backoffMs,
+  failureOf,
+  isDue,
+  MAX_SERVER_ERRORS,
+  outcomeOf,
+  pendingSummary,
+  recordLabel,
+  resetForRetry,
+  sendOrder,
+  stopsRun,
+  timeoutFor,
+  type Field,
+  type OutboxItem,
+} from './outbox-core.ts';
 
 const at = (path: string) => `http://localhost:4321${path}`;
 
 describe('outcomeOf', () => {
   it('สำเร็จ → ลบออกจากคิว พร้อมหน้าที่จะไปต่อ', () => {
-    expect(outcomeOf({ status: 200, url: at('/admin/hives/A12'), json: { ok: true, message: 'บันทึกแล้ว', redirect: '/admin/hives/A12?saved=honey' } }))
-      .toEqual({ kind: 'done', redirect: '/admin/hives/A12?saved=honey', message: 'บันทึกแล้ว' });
+    expect(outcomeOf({ status: 200, url: at('/admin/hives/A12'), json: { ok: true, message: 'บันทึกแล้ว', redirect: '/admin/hives/A12?saved=honey' } })).toEqual({
+      kind: 'done',
+      redirect: '/admin/hives/A12?saved=honey',
+      message: 'บันทึกแล้ว',
+    });
   });
   it('ข้อมูลผิด (422) → ค้างในคิวพร้อมเหตุผล ไม่ลองซ้ำเอง', () => {
-    expect(outcomeOf({ status: 422, url: at('/admin/hives/A12'), json: { ok: false, message: 'ไม่พบรัง A99999' } })).toEqual({ kind: 'invalid', message: 'ไม่พบรัง A99999' });
+    expect(outcomeOf({ status: 422, url: at('/admin/hives/A12'), json: { ok: false, message: 'ไม่พบรัง A99999' } })).toEqual({
+      kind: 'invalid',
+      message: 'ไม่พบรัง A99999',
+    });
   });
   it('ล็อกอินหมดอายุ (เด้งไปหน้าล็อกอิน) / 403 → รอคนจัดการ', () => {
     expect(outcomeOf({ status: 200, url: at('/admin/login?next=%2Fadmin'), json: null }).kind).toBe('session');
@@ -38,10 +59,20 @@ describe('timeoutFor', () => {
 
 describe('recordLabel', () => {
   it('สรุปค่าที่กรอก', () => {
-    const f: Field[] = [['intent', 'honey'], ['honeyMl', '1200'], ['propolisG', ''], ['note', 'ฝนตกเมื่อวาน']];
+    const f: Field[] = [
+      ['intent', 'honey'],
+      ['honeyMl', '1200'],
+      ['propolisG', ''],
+      ['note', 'ฝนตกเมื่อวาน'],
+    ];
     expect(recordLabel('A12 · เก็บน้ำหวาน', f)).toBe('A12 · เก็บน้ำหวาน 1,200 มล. "ฝนตกเมื่อวาน"');
     expect(recordLabel('A5 · แยกรัง', [['targetCode', 'a150']])).toBe('A5 · แยกรัง → A150');
-    expect(recordLabel('A5 · เปลี่ยนสถานะ', [['status', 'collapsed'], ['collapseReason', 'มดกิน']])).toBe('A5 · เปลี่ยนสถานะ → ล่ม "มดกิน"');
+    expect(
+      recordLabel('A5 · เปลี่ยนสถานะ', [
+        ['status', 'collapsed'],
+        ['collapseReason', 'มดกิน'],
+      ]),
+    ).toBe('A5 · เปลี่ยนสถานะ → ล่ม "มดกิน"');
     expect(recordLabel('A5 · หมายเหตุ', [['note', 'ก'.repeat(40)]])).toBe(`A5 · หมายเหตุ "${'ก'.repeat(30)}…"`);
   });
 });
@@ -50,7 +81,11 @@ describe('pendingSummary', () => {
   it('แยกรอส่งกับต้องแก้', () => {
     expect(pendingSummary([])).toEqual({ count: 0, text: '', needsAction: false });
     expect(pendingSummary([{ status: 'pending' }, { status: 'pending' }])).toEqual({ count: 2, text: 'รอส่ง 2', needsAction: false });
-    expect(pendingSummary([{ status: 'pending' }, { status: 'failed' }, { status: 'session' }])).toEqual({ count: 3, text: 'รอส่ง 1 · ต้องแก้ 2', needsAction: true });
+    expect(pendingSummary([{ status: 'pending' }, { status: 'failed' }, { status: 'session' }])).toEqual({
+      count: 3,
+      text: 'รอส่ง 1 · ต้องแก้ 2',
+      needsAction: true,
+    });
   });
 });
 
@@ -73,7 +108,20 @@ describe('outcomeOf: กรณีสัญญาณไม่ดี', () => {
 
 describe('afterSend: ทำอะไรต่อกับรายการ', () => {
   const NOW = 1_000_000;
-  const item = (kind: OutboxItem['kind'], extra: Partial<OutboxItem> = {}): OutboxItem => ({ id: '1', userId: 1, userName: 'ก', kind, url: '/admin/hives/A1', fields: [], label: 'A1', createdAt: '2026-10-10T01:00:00Z', status: 'pending', attempts: 0, bytes: 0, ...extra });
+  const item = (kind: OutboxItem['kind'], extra: Partial<OutboxItem> = {}): OutboxItem => ({
+    id: '1',
+    userId: 1,
+    userName: 'ก',
+    kind,
+    url: '/admin/hives/A1',
+    fields: [],
+    label: 'A1',
+    createdAt: '2026-10-10T01:00:00Z',
+    status: 'pending',
+    attempts: 0,
+    bytes: 0,
+    ...extra,
+  });
 
   it('ส่งแล้ว = ลบ · ข้อมูลผิด = ต้องแก้ · ล็อกอินหมดอายุ = รอพร้อมบอกวิธีแก้', () => {
     expect(afterSend(item('record'), { kind: 'done' }, NOW)).toBeNull();

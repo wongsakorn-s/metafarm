@@ -32,7 +32,10 @@ export async function uploadGalleryPhotos(
   files: File[],
   opts: { batch?: string; thumbs?: File[]; mediums?: File[]; caption?: string } = {},
 ): Promise<{ added: number; skipped: Skipped[] }> {
-  const [stat] = await db.select({ n: sql<number>`count(*)`, top: sql<number>`coalesce(max(${galleryPhotos.sortOrder}), 0)` }).from(galleryPhotos).where(eq(galleryPhotos.category, category));
+  const [stat] = await db
+    .select({ n: sql<number>`count(*)`, top: sql<number>`coalesce(max(${galleryPhotos.sortOrder}), 0)` })
+    .from(galleryPhotos)
+    .where(eq(galleryPhotos.category, category));
   return ingestImages(bucket, files, {
     slots: GALLERY_MAX_PER_CATEGORY - (stat?.n ?? 0),
     fullReason: `หมวดนี้เต็มแล้ว (สูงสุด ${GALLERY_MAX_PER_CATEGORY} รูป — ลบรูปเก่าก่อน)`,
@@ -44,13 +47,14 @@ export async function uploadGalleryPhotos(
     keyFor: (id, ext) => galleryKey(category, id, ext),
     exists: async (key) => (await db.select({ id: galleryPhotos.id }).from(galleryPhotos).where(eq(galleryPhotos.r2Key, key)).limit(1)).length > 0,
     save: (key, order) =>
-      db.batch([
-        db.insert(galleryPhotos).values({ category, r2Key: key, caption: opts.caption ?? null, sortOrder: order, createdBy: user.id }),
-        audit(db, user, 'gallery.add', null, { category, key }),
-      ]).then(() => undefined),
+      db
+        .batch([
+          db.insert(galleryPhotos).values({ category, r2Key: key, caption: opts.caption ?? null, sortOrder: order, createdBy: user.id }),
+          audit(db, user, 'gallery.add', null, { category, key }),
+        ])
+        .then(() => undefined),
   });
 }
-
 
 /**
  * บันทึกวิดีโอเข้าหมวดแกลเลอรี (ไฟล์ใน R2 อัปโหลดผ่าน receiveVideo แล้ว)
@@ -76,18 +80,19 @@ export async function attachGalleryVideo(
   await commitVideoSlot(bucket, {
     old: [],
     newKey: key,
-    write: () => db.batch([
-      db.insert(galleryPhotos).values({
-        category,
-        mediaType: 'video',
-        r2Key: key,
-        posterKey: posterKeyOf(key),
-        caption: caption ?? null,
-        sortOrder: order,
-        createdBy: user.id,
-      }),
-      audit(db, user, 'gallery.video.add', null, { category, key, caption }),
-    ]),
+    write: () =>
+      db.batch([
+        db.insert(galleryPhotos).values({
+          category,
+          mediaType: 'video',
+          r2Key: key,
+          posterKey: posterKeyOf(key),
+          caption: caption ?? null,
+          sortOrder: order,
+          createdBy: user.id,
+        }),
+        audit(db, user, 'gallery.video.add', null, { category, key, caption }),
+      ]),
   });
   return { ok: true };
 }
@@ -98,8 +103,11 @@ type OrderRow = { id: number; sortOrder: number };
 
 /** รูปทั้งหมวดตามลำดับที่แสดง (บนสุดก่อน) */
 const categoryRows = (db: Db, category: GalleryCategory): Promise<OrderRow[]> =>
-  db.select({ id: galleryPhotos.id, sortOrder: galleryPhotos.sortOrder }).from(galleryPhotos)
-    .where(eq(galleryPhotos.category, category)).orderBy(desc(galleryPhotos.sortOrder), desc(galleryPhotos.id));
+  db
+    .select({ id: galleryPhotos.id, sortOrder: galleryPhotos.sortOrder })
+    .from(galleryPhotos)
+    .where(eq(galleryPhotos.category, category))
+    .orderBy(desc(galleryPhotos.sortOrder), desc(galleryPhotos.id));
 
 /**
  * เรียงเลขใหม่ทั้งหมวดตามลำดับ order (บนสุด = เลขมากสุด) ในรอบเดียว — เขียนเฉพาะรูปที่เลขเปลี่ยน
@@ -125,7 +133,11 @@ async function applyOrder(db: Db, user: SessionUser, category: GalleryCategory, 
  */
 export async function reorderGalleryPhotos(db: Db, user: SessionUser, category: GalleryCategory, ids: number[]): Promise<{ ok: boolean; error?: string }> {
   const rows = await categoryRows(db, category);
-  const next = reorderedIds(rows.map((r) => r.id), ids, true);
+  const next = reorderedIds(
+    rows.map((r) => r.id),
+    ids,
+    true,
+  );
   if (!next) return { ok: false, error: 'ไม่พบรูปในรายการ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
   await applyOrder(db, user, category, rows, next.order, 'gallery.reorder', { count: next.picked });
   return { ok: true };
@@ -138,7 +150,11 @@ export async function moveGalleryPhoto(db: Db, user: SessionUser, id: number, di
   const rows = await categoryRows(db, row.category);
   const from = rows.findIndex((r) => r.id === id);
   if (from < 0) return { ok: false, error: 'ไม่พบรูปนี้ (อาจถูกลบไปแล้ว)' }; // ถูกลบระหว่างอ่านสองครั้ง
-  const m = movedOrder(rows.map((r) => r.id), from, dir);
+  const m = movedOrder(
+    rows.map((r) => r.id),
+    from,
+    dir,
+  );
   if (!m) return { ok: true }; // อยู่ปลายทางแล้ว (กดซ้ำ/อีกเครื่องเลื่อนไปก่อน)
   await applyOrder(db, user, row.category, rows, m.order, 'gallery.move', { id, dir, from: from + 1, to: m.to + 1 });
   return { ok: true };
@@ -148,7 +164,10 @@ export async function updateGalleryCaption(db: Db, user: SessionUser, id: number
   const row = await db.query.galleryPhotos.findFirst({ where: eq(galleryPhotos.id, id), columns: { id: true } });
   if (!row) return { ok: false, error: 'ไม่พบรูปนี้' };
   await db.batch([
-    db.update(galleryPhotos).set({ caption: caption ?? null, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` }).where(eq(galleryPhotos.id, row.id)),
+    db
+      .update(galleryPhotos)
+      .set({ caption: caption ?? null, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` })
+      .where(eq(galleryPhotos.id, row.id)),
     audit(db, user, 'gallery.caption', row.id, { caption: caption ?? null }),
   ]);
   return { ok: true };
@@ -160,7 +179,13 @@ export async function deleteGalleryPhoto(db: Db, bucket: R2Bucket, user: Session
   if (!row) return { ok: true }; // ลบไปแล้ว (กดซ้ำ)
   await db.batch([
     db.delete(galleryPhotos).where(and(eq(galleryPhotos.id, row.id))),
-    audit(db, user, 'gallery.delete', row.id, { category: row.category, key: row.r2Key, caption: row.caption, mediaType: row.mediaType, label: galleryCategory[row.category].label }),
+    audit(db, user, 'gallery.delete', row.id, {
+      category: row.category,
+      key: row.r2Key,
+      caption: row.caption,
+      mediaType: row.mediaType,
+      label: galleryCategory[row.category].label,
+    }),
   ]);
   await deleteKeyFiles(bucket, row.r2Key);
   return { ok: true };

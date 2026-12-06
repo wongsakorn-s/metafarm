@@ -22,17 +22,35 @@ const hasSample = p.variants.some((v) => v.priceIsSample);
 
 <a href={`/products/${p.slug}`} class="card-link flex h-full flex-col overflow-hidden !p-0">
   {/* ยังไม่มีรูปสินค้า: กรอบเตี้ยลง ไม่ให้ดูเป็นช่องว่างใหญ่ (ขั้น 3 ของ docs/14) */}
-  <img src={image} srcset={full ? photoSrcset(full) : undefined} sizes={full ? '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw' : undefined} alt="" width="800" height="450" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} class:list={[p.imageKey ? 'aspect-[16/9]' : 'aspect-[2/1]', 'w-full bg-palm-50 object-cover']} />
+  <img
+    src={image}
+    srcset={full ? photoSrcset(full) : undefined}
+    sizes={full ? '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw' : undefined}
+    alt=""
+    width="800"
+    height="450"
+    loading={eager ? 'eager' : 'lazy'}
+    fetchpriority={eager ? 'high' : undefined}
+    class:list={[p.imageKey ? 'aspect-[16/9]' : 'aspect-[2/1]', 'w-full bg-palm-50 object-cover']}
+  />
   <div class="p-4">
     <h3 class="text-lg font-bold">{p.name}</h3>
-    <p data-num class="text-xl font-bold text-palm-700">{price} <span class="text-sm font-normal text-muted">({SHIPPING_NOTE})</span></p>
+    <p data-num class="text-xl font-bold text-palm-700">
+      {price} <span class="text-sm font-normal text-muted">({SHIPPING_NOTE})</span>
+    </p>
     {variants ? (
       <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-        {p.variants.map((v) => <span>{variantName(v.label, v.sizeMl, ' ')}</span>)}
+        {p.variants.map((v) => (
+          <span>{variantName(v.label, v.sizeMl, ' ')}</span>
+        ))}
         {hasSample && <SampleBadge />}
       </p>
     ) : (
-      hasSample && <p class="mt-1"><SampleBadge /></p>
+      hasSample && (
+        <p class="mt-1">
+          <SampleBadge />
+        </p>
+      )
     )}
   </div>
 </a>

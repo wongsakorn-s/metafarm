@@ -110,7 +110,10 @@ export function monthRange(fromMonth: string, toMonth: string): string[] {
   while (y < ty || (y === ty && m <= tm)) {
     out.push(`${y}-${String(m).padStart(2, '0')}`);
     m++;
-    if (m > 12) { m = 1; y++; }
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
     if (out.length > 1200) break;
   }
   return out;

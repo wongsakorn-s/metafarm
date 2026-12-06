@@ -6,7 +6,9 @@ import type { SessionUser } from './auth.ts';
 
 let t: Awaited<ReturnType<typeof testDb>>;
 let n = 0;
-beforeAll(async () => { t = await testDb(); }, 60_000);
+beforeAll(async () => {
+  t = await testDb();
+}, 60_000);
 afterAll(() => t?.close());
 
 const add = async (role: 'staff' | 'admin') => {

@@ -14,7 +14,24 @@ import { localOnlyGuard } from './local-only-guard.ts';
 
 const OUT = 'private/export';
 // ลำดับนำเข้า (ตารางที่ถูกอ้างถึงมาก่อน) · ลบย้อนลำดับนี้
-const TABLES = ['species', 'suppliers', 'customers', 'products', 'product_variants', 'hives', 'hive_events', 'hive_media', 'settings', 'honey_lots', 'lot_sources', 'bottlings', 'orders', 'order_items', 'hive_holds', 'weather_daily'] as const;
+const TABLES = [
+  'species',
+  'suppliers',
+  'customers',
+  'products',
+  'product_variants',
+  'hives',
+  'hive_events',
+  'hive_media',
+  'settings',
+  'honey_lots',
+  'lot_sources',
+  'bottlings',
+  'orders',
+  'order_items',
+  'hive_holds',
+  'weather_daily',
+] as const;
 // คอลัมน์ที่อ้างถึงตาราง users ซึ่งไม่ส่งออก → ตั้งเป็น NULL
 const NULL_COLS: Record<string, string[]> = { hive_events: ['created_by'], orders: ['created_by'], honey_lots: ['created_by'], bottlings: ['created_by'] };
 // คอลัมน์อ้างถึงแถวอื่นในตารางเดียวกัน → ใส่ NULL ก่อน แล้ว UPDATE หลังนำเข้าครบ (รังแม่อาจมีเลขมากกว่ารังลูก)
@@ -63,18 +80,30 @@ try {
     ...(await env.DB.prepare(`SELECT image_key k FROM products WHERE image_key IS NOT NULL`).all<{ k: string }>()).results.map((r) => r.k),
     ...(await env.DB.prepare(`SELECT r2_key k FROM product_photos`).all<{ k: string }>()).results.map((r) => r.k),
   ];
-  let copied = 0, missing = 0, bytes = 0;
+  let copied = 0,
+    missing = 0,
+    bytes = 0;
   for (const key of keys) {
     const obj = await env.MEDIA.get(key);
-    if (!obj) { missing++; console.error(`ไม่พบในที่เก็บรูป: ${key}`); continue; }
+    if (!obj) {
+      missing++;
+      console.error(`ไม่พบในที่เก็บรูป: ${key}`);
+      continue;
+    }
     const buf = Buffer.from(await obj.arrayBuffer());
     const path = join(OUT, 'media', ...key.split('/'));
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, buf);
-    copied++; bytes += buf.length;
+    copied++;
+    bytes += buf.length;
   }
 
-  console.log('ตารางที่ส่งออก:', Object.entries(counts).map(([t, n]) => `${t}=${n}`).join(' · '));
+  console.log(
+    'ตารางที่ส่งออก:',
+    Object.entries(counts)
+      .map(([t, n]) => `${t}=${n}`)
+      .join(' · '),
+  );
   console.log(`รูป: ${copied} ไฟล์ (${(bytes / 1048576).toFixed(1)} MB)${missing ? ` · ⚠️ ไฟล์ที่ฐานข้อมูลอ้างแต่ไม่มีในที่เก็บ ${missing}` : ''}`);
   console.log(`→ ${OUT}/snapshot.sql, ${OUT}/media/`);
 } finally {

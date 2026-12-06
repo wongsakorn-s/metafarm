@@ -26,8 +26,15 @@ export interface TrainingCourse {
 /** รายการหลักสูตรอบรม เรียงตาม order */
 export function listTraining(): TrainingCourse[] {
   return Object.entries(training)
-    .map(([p, m]) => ({ slug: slugOf(p), order: Number(m.frontmatter.order ?? 99), title: String(m.frontmatter.title), summary: String(m.frontmatter.summary ?? ''), duration: String(m.frontmatter.duration ?? ''), priceThb: Number(m.frontmatter.priceThb ?? 0), priceIsSample: m.frontmatter.priceIsSample !== false }))
+    .map(([p, m]) => ({
+      slug: slugOf(p),
+      order: Number(m.frontmatter.order ?? 99),
+      title: String(m.frontmatter.title),
+      summary: String(m.frontmatter.summary ?? ''),
+      duration: String(m.frontmatter.duration ?? ''),
+      priceThb: Number(m.frontmatter.priceThb ?? 0),
+      priceIsSample: m.frontmatter.priceIsSample !== false,
+    }))
     .sort((a, b) => a.order - b.order)
     .map(({ order, ...c }) => c);
 }
-

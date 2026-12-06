@@ -29,21 +29,37 @@ describe('messengerBase: เพจและโปรไฟล์ส่วนต�
     expect(fb('', 'https://m.me/abc?ref=web')).toBe('https://m.me/abc');
   });
   it('messengerChatUrl ใส่ข้อความใน ?text=', () => {
-    expect(messengerChatUrl({ facebookUrl: 'https://facebook.com/metafarm', messengerUrl: '' }, 'สนใจรัง A25')).toBe(`https://m.me/metafarm?text=${encodeURIComponent('สนใจรัง A25')}`);
+    expect(messengerChatUrl({ facebookUrl: 'https://facebook.com/metafarm', messengerUrl: '' }, 'สนใจรัง A25')).toBe(
+      `https://m.me/metafarm?text=${encodeURIComponent('สนใจรัง A25')}`,
+    );
     expect(messengerChatUrl({ facebookUrl: '', messengerUrl: '' }, 'x')).toBeNull();
   });
 });
 
 describe('contactActions', () => {
-  const base: ContactSettings = { ...DEFAULT_CONTACT, lineId: '@metafarm', phone: '081-234-5678', facebookUrl: 'https://facebook.com/metafarm', messengerUrl: '', primary: 'messenger' };
+  const base: ContactSettings = {
+    ...DEFAULT_CONTACT,
+    lineId: '@metafarm',
+    phone: '081-234-5678',
+    facebookUrl: 'https://facebook.com/metafarm',
+    messengerUrl: '',
+    primary: 'messenger',
+  };
   it('ช่องทางหลักมาก่อน ตามด้วยที่เหลือ', () => {
-    expect(contactActions(base, 'สนใจ').map((a) => [a.channel, a.primary])).toEqual([['messenger', true], ['line', false], ['phone', false]]);
+    expect(contactActions(base, 'สนใจ').map((a) => [a.channel, a.primary])).toEqual([
+      ['messenger', true],
+      ['line', false],
+      ['phone', false],
+    ]);
     expect(contactActions({ ...base, primary: 'phone' }).map((a) => a.channel)).toEqual(['phone', 'messenger', 'line']);
     expect(contactActions({ ...base, primary: 'line' })[0]!.href).toBe('https://line.me/R/oaMessage/%40metafarm/');
   });
   it('ช่องทางที่เว้นว่างไม่แสดง · ช่องทางหลักว่าง → ปุ่มแรกที่มีเป็นปุ่มหลัก', () => {
     const noFb = { ...base, facebookUrl: '' };
-    expect(contactActions(noFb).map((a) => [a.channel, a.primary])).toEqual([['line', true], ['phone', false]]);
+    expect(contactActions(noFb).map((a) => [a.channel, a.primary])).toEqual([
+      ['line', true],
+      ['phone', false],
+    ]);
     expect(contactActions({ ...base, lineId: '', phone: '', facebookUrl: '' })).toEqual([]);
   });
   it('ลิงก์ Facebook ที่แปลงเป็น Messenger ไม่ได้ (ลิงก์แชร์) → ปุ่มเปิดหน้า Facebook นั้นแทน ไม่หายไป', () => {
@@ -70,10 +86,25 @@ describe('การตั้งค่าช่องทางหลัก', () =
     expect(parseSettingRows([{ key: 'contact.primary', value: 'fax' }]).contact.primary).toBe('messenger');
   });
   it('ฟอร์ม: บันทึกลิงก์ Messenger + ช่องทางหลัก · ลิงก์ต้องเป็น m.me/messenger.com', () => {
-    const ok = contactSchema.safeParse({ lineId: '', phone: '', facebookUrl: '', messengerUrl: 'https://m.me/metafarm', mapUrl: '', primary: 'messenger', confirmed: 'on' });
+    const ok = contactSchema.safeParse({
+      lineId: '',
+      phone: '',
+      facebookUrl: '',
+      messengerUrl: 'https://m.me/metafarm',
+      mapUrl: '',
+      primary: 'messenger',
+      confirmed: 'on',
+    });
     expect(ok.success).toBe(true);
-    if (ok.success) expect(contactToRows(ok.data).filter((r) => r.key === 'contact.messengerUrl' || r.key === 'contact.primary').map((r) => r.value)).toEqual(['https://m.me/metafarm', 'messenger']);
-    expect(contactSchema.safeParse({ lineId: '', phone: '', facebookUrl: '', messengerUrl: 'https://evil.example/m.me', mapUrl: '', primary: 'line' }).success).toBe(false);
+    if (ok.success)
+      expect(
+        contactToRows(ok.data)
+          .filter((r) => r.key === 'contact.messengerUrl' || r.key === 'contact.primary')
+          .map((r) => r.value),
+      ).toEqual(['https://m.me/metafarm', 'messenger']);
+    expect(
+      contactSchema.safeParse({ lineId: '', phone: '', facebookUrl: '', messengerUrl: 'https://evil.example/m.me', mapUrl: '', primary: 'line' }).success,
+    ).toBe(false);
     expect(contactSchema.safeParse({ lineId: '', phone: '', facebookUrl: '', messengerUrl: '', mapUrl: '', primary: 'fax' }).success).toBe(false);
   });
 });

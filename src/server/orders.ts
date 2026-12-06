@@ -5,7 +5,18 @@ import { and, asc, desc, eq, inArray, like, or, sql, type SQL } from 'drizzle-or
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { z } from 'zod';
 import { auditLogs, customers, hiveHolds, hives, honeyLots, orderItemLots, orderItems, orders, productVariants, products } from '../db/schema.ts';
-import { canMove, dateOrderError, nextSeq, orderCode, orderStatusLabel, type OrderStatus, type customerSchema, type fulfillOrderSchema, type newOrderSchema, type payOrderSchema } from '../lib/orders.ts';
+import {
+  canMove,
+  dateOrderError,
+  nextSeq,
+  orderCode,
+  orderStatusLabel,
+  type OrderStatus,
+  type customerSchema,
+  type fulfillOrderSchema,
+  type newOrderSchema,
+  type payOrderSchema,
+} from '../lib/orders.ts';
 import type { SessionUser } from './auth.ts';
 import { auditIfChanged, isGuardAbort, isOnceConflict, once, type Saved } from './versioned.ts';
 import { CONFLICT_ERROR } from '../lib/concurrency.ts';
@@ -27,7 +38,11 @@ const totalSql = sql<number>`(coalesce((select sum(i.qty * i.unit_price) from or
 
 // ---------- อ่าน ----------
 
-export interface OrderFilter { status?: OrderStatus | 'open'; q?: string; customerId?: number }
+export interface OrderFilter {
+  status?: OrderStatus | 'open';
+  q?: string;
+  customerId?: number;
+}
 
 export async function listOrders(db: Db, f: OrderFilter = {}) {
   const q = f.q?.replace(/[%_\\]/g, '').trim();
@@ -38,8 +53,14 @@ export async function listOrders(db: Db, f: OrderFilter = {}) {
   );
   return db
     .select({
-      code: orders.code, status: orders.status, orderedOn: orders.orderedOn, channel: orders.channel, shipMethod: orders.shipMethod,
-      customerName: customers.name, customerId: orders.customerId, total: totalSql,
+      code: orders.code,
+      status: orders.status,
+      orderedOn: orders.orderedOn,
+      channel: orders.channel,
+      shipMethod: orders.shipMethod,
+      customerName: customers.name,
+      customerId: orders.customerId,
+      total: totalSql,
       items: sql<string>`(select group_concat(i.label || case when i.qty > 1 then ' ×' || i.qty else '' end, ', ') from order_items i where i.order_id = orders.id)`,
     })
     .from(orders)
@@ -50,20 +71,37 @@ export async function listOrders(db: Db, f: OrderFilter = {}) {
 }
 
 export async function orderCounts(db: Db) {
-  const rows = await db.select({ status: orders.status, n: sql<number>`count(*)`, total: sql<number>`sum(${totalSql})` }).from(orders).groupBy(orders.status);
+  const rows = await db
+    .select({ status: orders.status, n: sql<number>`count(*)`, total: sql<number>`sum(${totalSql})` })
+    .from(orders)
+    .groupBy(orders.status);
   const by = Object.fromEntries(rows.map((r) => [r.status, r])) as Partial<Record<OrderStatus, { n: number; total: number }>>;
-  return { awaiting: by.awaiting_payment?.n ?? 0, awaitingTotal: by.awaiting_payment?.total ?? 0, toShip: by.paid?.n ?? 0, all: rows.reduce((s, r) => s + r.n, 0) };
+  return {
+    awaiting: by.awaiting_payment?.n ?? 0,
+    awaitingTotal: by.awaiting_payment?.total ?? 0,
+    toShip: by.paid?.n ?? 0,
+    all: rows.reduce((s, r) => s + r.n, 0),
+  };
 }
 
 export async function getOrder(db: Db, code: string) {
   const o = await db.query.orders.findFirst({ where: eq(orders.code, code) });
   if (!o) return null;
   const [items, lots, customer] = await Promise.all([
-    db.select({ item: orderItems, hiveCode: hives.code }).from(orderItems).leftJoin(hives, eq(hives.id, orderItems.hiveId)).where(eq(orderItems.orderId, o.id)).orderBy(asc(orderItems.id)),
+    db
+      .select({ item: orderItems, hiveCode: hives.code })
+      .from(orderItems)
+      .leftJoin(hives, eq(hives.id, orderItems.hiveId))
+      .where(eq(orderItems.orderId, o.id))
+      .orderBy(asc(orderItems.id)),
     // ขวดของแต่ละบรรทัดมาจากล็อตไหนกี่ขวด (เก่าก่อน)
-    db.select({ itemId: orderItemLots.orderItemId, code: honeyLots.code, qty: orderItemLots.qty }).from(orderItemLots)
-      .innerJoin(orderItems, eq(orderItems.id, orderItemLots.orderItemId)).innerJoin(honeyLots, eq(honeyLots.id, orderItemLots.lotId))
-      .where(eq(orderItems.orderId, o.id)).orderBy(asc(honeyLots.harvestedTo), asc(honeyLots.id)),
+    db
+      .select({ itemId: orderItemLots.orderItemId, code: honeyLots.code, qty: orderItemLots.qty })
+      .from(orderItemLots)
+      .innerJoin(orderItems, eq(orderItems.id, orderItemLots.orderItemId))
+      .innerJoin(honeyLots, eq(honeyLots.id, orderItemLots.lotId))
+      .where(eq(orderItems.orderId, o.id))
+      .orderBy(asc(honeyLots.harvestedTo), asc(honeyLots.id)),
     o.customerId ? db.query.customers.findFirst({ where: eq(customers.id, o.customerId) }) : Promise.resolve(undefined),
   ]);
   const lotsOf = (id: number) => lots.filter((l) => l.itemId === id).map(({ code, qty }) => ({ code, qty }));
@@ -73,12 +111,26 @@ export async function getOrder(db: Db, code: string) {
 /** ตัวเลือกในฟอร์มออเดอร์ใหม่: ลูกค้า (ล่าสุดก่อน), สินค้า, รังที่ขายได้ (ยังอยู่ และไม่ได้อยู่ในออเดอร์ค้าง) */
 export async function orderFormOptions(db: Db) {
   const [cust, variants, sellable] = await Promise.all([
-    db.select({ id: customers.id, name: customers.name, phone: customers.phone }).from(customers)
+    db
+      .select({ id: customers.id, name: customers.name, phone: customers.phone })
+      .from(customers)
       .orderBy(desc(sql`coalesce((select max(o.ordered_on) from orders o where o.customer_id = customers.id), ${customers.createdAt})`), asc(customers.name)),
-    db.select({ id: productVariants.id, label: productVariants.label, sizeMl: productVariants.sizeMl, price: productVariants.priceThb, stock: productVariants.stockQty, product: products.name })
-      .from(productVariants).innerJoin(products, eq(products.id, productVariants.productId)).where(eq(productVariants.hidden, false)) // ขนาดที่ซ่อนขายไม่ได้แล้ว
+    db
+      .select({
+        id: productVariants.id,
+        label: productVariants.label,
+        sizeMl: productVariants.sizeMl,
+        price: productVariants.priceThb,
+        stock: productVariants.stockQty,
+        product: products.name,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.hidden, false)) // ขนาดที่ซ่อนขายไม่ได้แล้ว
       .orderBy(asc(products.sortOrder), asc(productVariants.sortOrder), asc(productVariants.id)),
-    db.select({ id: hives.id, code: hives.code, forSale: hives.forSale, salePrice: hives.salePrice }).from(hives)
+    db
+      .select({ id: hives.id, code: hives.code, forSale: hives.forSale, salePrice: hives.salePrice })
+      .from(hives)
       .where(and(eq(hives.status, 'active'), sql`not exists (select 1 from hive_holds hh where hh.hive_id = hives.id)`))
       .orderBy(desc(hives.forSale), ...byCode()),
   ]);
@@ -93,7 +145,8 @@ const variantLabel = (v: { product: string; label: string; sizeMl: number | null
 
 export async function createOrder(db: Db, user: SessionUser, d: z.output<typeof newOrderSchema>): Promise<Result<{ code: string }>> {
   const createKey = d.idem ? `ui:${user.id}:${d.idem}` : null;
-  const existing = async () => (createKey ? await db.query.orders.findFirst({ where: eq(orders.createKey, createKey), columns: { code: true, status: true } }) : undefined);
+  const existing = async () =>
+    createKey ? await db.query.orders.findFirst({ where: eq(orders.createKey, createKey), columns: { code: true, status: true } }) : undefined;
   const prev = await existing();
   if (prev) {
     // ส่งฟอร์มเดิมซ้ำ (เช่นครั้งก่อนบันทึกออเดอร์แล้วแต่ขั้น "ชำระแล้ว" ล้ม) → ทำขั้นที่ค้างให้ครบ
@@ -111,10 +164,11 @@ export async function createOrder(db: Db, user: SessionUser, d: z.output<typeof 
   const vmap = new Map(opts.variants.map((v) => [v.id, v]));
   const hmap = new Map(opts.hives.map((h) => [h.id, h]));
   for (const id of variantIds) if (!vmap.has(id)) return { ok: false, error: 'มีสินค้าที่ไม่พบในระบบ — โหลดหน้าใหม่แล้วลองอีกครั้ง' };
-  for (const id of hiveIds) if (!hmap.has(id)) {
-    const h = await db.query.hives.findFirst({ where: eq(hives.id, id), columns: { code: true } });
-    return { ok: false, error: `รัง ${h?.code ?? id} ขายไม่ได้ (ขายไปแล้ว ไม่ได้อยู่ในสถานะ "ยังอยู่" หรืออยู่ในออเดอร์อื่น)` };
-  }
+  for (const id of hiveIds)
+    if (!hmap.has(id)) {
+      const h = await db.query.hives.findFirst({ where: eq(hives.id, id), columns: { code: true } });
+      return { ok: false, error: `รัง ${h?.code ?? id} ขายไม่ได้ (ขายไปแล้ว ไม่ได้อยู่ในสถานะ "ยังอยู่" หรืออยู่ในออเดอร์อื่น)` };
+    }
   if (new Set(hiveIds).size !== hiveIds.length) return { ok: false, error: 'เลือกรังเดียวกันซ้ำ' };
 
   // ลูกค้า: เดิม หรือสร้างใหม่ใน batch เดียวกับออเดอร์ (เดิมสร้างก่อนแยกต่างหาก — ออเดอร์ล้มแล้วกดใหม่ ได้ลูกค้าซ้ำ)
@@ -123,31 +177,72 @@ export async function createOrder(db: Db, user: SessionUser, d: z.output<typeof 
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const prefix = orderCode(d.orderedOn!, 0).slice(0, 6); // "S2569-"
-    const codes = (await db.select({ code: orders.code }).from(orders).where(like(orders.code, `${prefix}%`))).map((r) => r.code);
+    const codes = (
+      await db
+        .select({ code: orders.code })
+        .from(orders)
+        .where(like(orders.code, `${prefix}%`))
+    ).map((r) => r.code);
     const code = orderCode(d.orderedOn!, nextSeq(codes));
     const orderId = sql`(select id from orders where code = ${code})`;
     // ลูกค้าใหม่ = แถวที่เพิ่ง insert เป็นคำสั่งก่อนหน้าใน batch นี้ (last_insert_rowid) · ล้มทั้ง batch = ไม่มีลูกค้าค้าง
     const customerId = c ? (sql`last_insert_rowid()` as unknown as number) : d.customerId!;
     const stmts: BatchItem<'sqlite'>[] = [
-      ...(c ? [db.insert(customers).values({ name: c.name!, phone: c.phone ?? null, lineName: c.lineName ?? null, address: c.address ?? null, notes: c.notes ?? null })] : []),
+      ...(c
+        ? [
+            db
+              .insert(customers)
+              .values({ name: c.name!, phone: c.phone ?? null, lineName: c.lineName ?? null, address: c.address ?? null, notes: c.notes ?? null }),
+          ]
+        : []),
       db.insert(orders).values({
         // สร้างเป็น "รอชำระ" เสมอ แล้วชำระด้วยขั้นปกติ — ถ้าขั้นชำระล้ม ออเดอร์ยังกดชำระต่อได้
         // (เดิมบันทึกเป็น "ชำระแล้ว" ตั้งแต่แรก ถ้าตัดสต็อกล้ม ออเดอร์ค้างแบบชำระแล้วแต่ไม่ตัดสต็อก และไม่มีปุ่มให้แก้)
-        code, customerId, channel: d.channel, orderedOn: d.orderedOn!, status: 'awaiting_payment', shipMethod: d.shipMethod, shipFee: d.shipFee, note: d.note ?? null,
-        createKey, createdBy: user.id,
+        code,
+        customerId,
+        channel: d.channel,
+        orderedOn: d.orderedOn!,
+        status: 'awaiting_payment',
+        shipMethod: d.shipMethod,
+        shipFee: d.shipFee,
+        note: d.note ?? null,
+        createKey,
+        createdBy: user.id,
       }),
       ...d.items.map((i) => {
         const h = i.kind === 'hive' ? hmap.get(i.id)! : null;
         return db.insert(orderItems).values({
-          orderId: orderId as unknown as number, kind: i.kind, variantId: i.kind === 'variant' ? i.id : null, hiveId: h ? h.id : null,
-          label: h ? `รังชันโรงขนเงิน ${h.code}` : variantLabel(vmap.get(i.id)!, opts.variants.filter((x) => x.product === vmap.get(i.id)!.product).length === 1), qty: i.qty, unitPrice: i.unitPrice, prevForSale: h ? h.forSale : null,
+          orderId: orderId as unknown as number,
+          kind: i.kind,
+          variantId: i.kind === 'variant' ? i.id : null,
+          hiveId: h ? h.id : null,
+          label: h ? `รังชันโรงขนเงิน ${h.code}` : variantLabel(vmap.get(i.id)!, opts.variants.filter((x) => x.product === vmap.get(i.id)!.product).length === 1),
+          qty: i.qty,
+          unitPrice: i.unitPrice,
+          prevForSale: h ? h.forSale : null,
         });
       }),
       // รังในออเดอร์: ผูกกับออเดอร์นี้ (รังเดียวผูกได้ออเดอร์เดียว — สร้างพร้อมกันสองเครื่อง อีกเครื่องติด UNIQUE) และเอาออกจากหน้าขายทันที
       ...hiveIds.map((hiveId) => db.insert(hiveHolds).values({ hiveId, orderId: orderId as unknown as number })),
-      ...(hiveIds.length ? [db.update(hives).set({ forSale: false, ...touch }).where(inArray(hives.id, hiveIds))] : []),
+      ...(hiveIds.length
+        ? [
+            db
+              .update(hives)
+              .set({ forSale: false, ...touch })
+              .where(inArray(hives.id, hiveIds)),
+          ]
+        : []),
       audit(db, user, 'order.create', 'order', null, { code, items: d.items.length, paid: d.paidNow }),
-      ...(c ? [db.insert(auditLogs).values({ userId: user.id, action: 'customer.create', entity: 'customer', entityId: sql`(select customer_id from orders where code = ${code})` as unknown as number })] : []),
+      ...(c
+        ? [
+            db.insert(auditLogs).values({
+              userId: user.id,
+              action: 'customer.create',
+              entity: 'customer',
+              entityId: sql`(select customer_id from orders where code = ${code})` as unknown as number,
+            }),
+          ]
+        : []),
     ];
     try {
       await run(db, stmts);
@@ -206,11 +301,21 @@ async function stockStatements(db: Db, user: SessionUser, o: Order, items: Item[
   for (const i of items) {
     if (i.kind === 'variant' && i.variantId) {
       // จดจำนวนที่ตัดได้จริงก่อน (คำสั่งใน batch ทำตามลำดับ) แล้วค่อยตัด — สต็อกไม่ติดลบ และยกเลิกแล้วคืนเท่าที่ตัดไป
-      out.push(db.update(orderItems).set({ stockTaken: sql`min(${i.qty}, (select stock_qty from product_variants where id = ${i.variantId}))` }).where(eq(orderItems.id, i.id)));
+      out.push(
+        db
+          .update(orderItems)
+          .set({ stockTaken: sql`min(${i.qty}, (select stock_qty from product_variants where id = ${i.variantId}))` })
+          .where(eq(orderItems.id, i.id)),
+      );
       // ล็อตน้ำผึ้ง: แบ่งขวดให้ล็อตเก่าก่อน ล็อตละไม่เกินที่เหลือ (คำนวณใน batch นี้ — ล็อตไม่พอ = สต็อกที่ใส่มือ ไม่ผูกล็อต)
       // เดิมทั้งบรรทัดได้ล็อตเดียว: ขาย 5 ขวดตอนล็อตเก่าเหลือ 2 → ล็อตเก่า "ขายเกินที่บรรจุ" และต้นทุน/ล็อตในข้อความผิด
       out.push(allocateLots(db, i.id, i.variantId, i.qty));
-      out.push(db.update(productVariants).set({ stockQty: sql`max(${productVariants.stockQty} - ${i.qty}, 0)`, ...touch }).where(eq(productVariants.id, i.variantId)));
+      out.push(
+        db
+          .update(productVariants)
+          .set({ stockQty: sql`max(${productVariants.stockQty} - ${i.qty}, 0)`, ...touch })
+          .where(eq(productVariants.id, i.variantId)),
+      );
     } else if (i.kind === 'hive' && i.hiveId) {
       const hive = (await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId) }))!;
       if (hive.status === 'active') {
@@ -238,16 +343,26 @@ export async function payOrder(db: Db, user: SessionUser, code: string, d: z.out
   for (const i of items) {
     if (i.kind !== 'hive' || !i.hiveId) continue;
     const h = await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId), columns: { code: true, status: true } });
-    if (h && h.status !== 'active') return { ok: false, error: `รัง ${h.code} สถานะเป็น "${statusLabel[h.status]}" แล้ว — ขายรังนี้ไม่ได้ ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนี้` };
+    if (h && h.status !== 'active')
+      return { ok: false, error: `รัง ${h.code} สถานะเป็น "${statusLabel[h.status]}" แล้ว — ขายรังนี้ไม่ได้ ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนี้` };
   }
-  return transition(db, code, 'paid', [
-    // กุญแจครั้งเดียว: กดชำระซ้ำ หรือกดชำระกับยกเลิกพร้อมกันจากสองเครื่อง → คำขอหลังทั้ง batch ย้อนกลับ ไม่ตัดสต็อกซ้ำ
-    // (เดิมมีแค่ stock_applied = 0 ในคำสั่งแรก แต่คำสั่งตัดสต็อกที่ตามมายังรันซ้ำ)
-    once(db, onceKey(o)),
-    db.update(orders).set({ status: 'paid', paidOn: d.paidOn, payMethod: d.payMethod, stockApplied: true, ...touch }).where(and(eq(orders.id, o.id), eq(orders.stockApplied, false))),
-    ...(await stockStatements(db, user, o, items, d.paidOn)),
-    audit(db, user, 'order.paid', 'order', o.id, { code, payMethod: d.payMethod }),
-  ], `${STATUS_RACE} — ถ้ารังล่มแล้ว ให้ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนั้น`); // รังในออเดอร์เปลี่ยนสถานะระหว่างตรวจกับบันทึก → ไม่รับชำระ ไม่ตัดสต็อก
+  return transition(
+    db,
+    code,
+    'paid',
+    [
+      // กุญแจครั้งเดียว: กดชำระซ้ำ หรือกดชำระกับยกเลิกพร้อมกันจากสองเครื่อง → คำขอหลังทั้ง batch ย้อนกลับ ไม่ตัดสต็อกซ้ำ
+      // (เดิมมีแค่ stock_applied = 0 ในคำสั่งแรก แต่คำสั่งตัดสต็อกที่ตามมายังรันซ้ำ)
+      once(db, onceKey(o)),
+      db
+        .update(orders)
+        .set({ status: 'paid', paidOn: d.paidOn, payMethod: d.payMethod, stockApplied: true, ...touch })
+        .where(and(eq(orders.id, o.id), eq(orders.stockApplied, false))),
+      ...(await stockStatements(db, user, o, items, d.paidOn)),
+      audit(db, user, 'order.paid', 'order', o.id, { code, payMethod: d.payMethod }),
+    ],
+    `${STATUS_RACE} — ถ้ารังล่มแล้ว ให้ยกเลิกออเดอร์นี้แล้วสร้างใหม่โดยไม่มีรังนั้น`,
+  ); // รังในออเดอร์เปลี่ยนสถานะระหว่างตรวจกับบันทึก → ไม่รับชำระ ไม่ตัดสต็อก
 }
 
 export async function fulfillOrder(db: Db, user: SessionUser, code: string, d: z.output<typeof fulfillOrderSchema>): Promise<Result> {
@@ -259,7 +374,10 @@ export async function fulfillOrder(db: Db, user: SessionUser, code: string, d: z
   if (badDate) return { ok: false, error: badDate };
   return transition(db, code, 'fulfilled', [
     once(db, onceKey(got.order)),
-    db.update(orders).set({ status: 'fulfilled', fulfilledOn: d.fulfilledOn, trackingNo: d.trackingNo ?? null, ...touch }).where(eq(orders.id, got.order.id)),
+    db
+      .update(orders)
+      .set({ status: 'fulfilled', fulfilledOn: d.fulfilledOn, trackingNo: d.trackingNo ?? null, ...touch })
+      .where(eq(orders.id, got.order.id)),
     audit(db, user, 'order.fulfilled', 'order', got.order.id, { code }),
   ]);
 }
@@ -274,24 +392,49 @@ export async function cancelOrder(db: Db, user: SessionUser, code: string, today
   // กุญแจครั้งเดียว: ยกเลิกซ้ำ หรือยกเลิกพร้อมกับชำระ/ส่งของจากอีกเครื่อง → ไม่คืนสต็อก/คืนรังซ้ำ
   const stmts: BatchItem<'sqlite'>[] = [
     once(db, onceKey(o)),
-    db.update(orders).set({ status: 'cancelled', stockApplied: false, ...touch }).where(eq(orders.id, o.id)),
+    db
+      .update(orders)
+      .set({ status: 'cancelled', stockApplied: false, ...touch })
+      .where(eq(orders.id, o.id)),
     db.delete(hiveHolds).where(eq(hiveHolds.orderId, o.id)),
     // ขวดที่ผูกล็อตไว้ตอนชำระ กลับเป็นขวดคงเหลือของล็อตนั้น
-    ...(items.length ? [db.delete(orderItemLots).where(inArray(orderItemLots.orderItemId, items.map((i) => i.id)))] : []),
+    ...(items.length
+      ? [
+          db.delete(orderItemLots).where(
+            inArray(
+              orderItemLots.orderItemId,
+              items.map((i) => i.id),
+            ),
+          ),
+        ]
+      : []),
   ];
   for (const i of items) {
     if (i.kind === 'variant' && i.variantId && o.stockApplied) {
-      if (i.stockTaken > 0) stmts.push(db.update(productVariants).set({ stockQty: sql`${productVariants.stockQty} + ${i.stockTaken}`, ...touch }).where(eq(productVariants.id, i.variantId)));
+      if (i.stockTaken > 0)
+        stmts.push(
+          db
+            .update(productVariants)
+            .set({ stockQty: sql`${productVariants.stockQty} + ${i.stockTaken}`, ...touch })
+            .where(eq(productVariants.id, i.variantId)),
+        );
       stmts.push(db.update(orderItems).set({ stockTaken: 0 }).where(eq(orderItems.id, i.id)));
     } else if (i.kind === 'hive' && i.hiveId) {
       const hive = (await db.query.hives.findFirst({ where: eq(hives.id, i.hiveId) }))!;
       // คืนเฉพาะรังที่ออเดอร์นี้ขายจริง (stock_taken) — เดิมคืนทุกรังที่สถานะ "ขายแล้ว" รวมรังที่ขายด้วยวิธีอื่น
       if (o.stockApplied && i.stockTaken > 0 && hive.status === 'sold') {
-        stmts.push(...statusStatements(db, user, { ...hive, forSale: !!i.prevForSale }, { status: 'active', occurredOn: today, note: `ยกเลิกออเดอร์ ${o.code}` }, null));
+        stmts.push(
+          ...statusStatements(db, user, { ...hive, forSale: !!i.prevForSale }, { status: 'active', occurredOn: today, note: `ยกเลิกออเดอร์ ${o.code}` }, null),
+        );
         stmts.push(db.update(hives).set({ customerId: null }).where(eq(hives.id, hive.id)));
         stmts.push(db.update(orderItems).set({ stockTaken: 0 }).where(eq(orderItems.id, i.id)));
       } else if (hive.status === 'active') {
-        stmts.push(db.update(hives).set({ forSale: !!i.prevForSale, ...touch }).where(eq(hives.id, hive.id)));
+        stmts.push(
+          db
+            .update(hives)
+            .set({ forSale: !!i.prevForSale, ...touch })
+            .where(eq(hives.id, hive.id)),
+        );
       }
     }
   }
@@ -303,13 +446,22 @@ export async function cancelOrder(db: Db, user: SessionUser, code: string, today
  * แก้หมายเหตุออเดอร์ — prevNote = หมายเหตุที่ฟอร์มเห็นตอนเปิดหน้า: อีกคนแก้หมายเหตุไปก่อน = ไม่ทับ (conflict)
  * เทียบที่ตัวหมายเหตุ ไม่ใช่ updated_at — กดชำระ/ส่งของระหว่างนั้นไม่นับว่าชนกัน
  */
-export async function updateOrderNote(db: Db, user: SessionUser, code: string, note: string | undefined, prevNote?: string): Promise<Saved & { latest?: string }> {
+export async function updateOrderNote(
+  db: Db,
+  user: SessionUser,
+  code: string,
+  note: string | undefined,
+  prevNote?: string,
+): Promise<Saved & { latest?: string }> {
   const o = await db.query.orders.findFirst({ where: eq(orders.code, code), columns: { id: true } });
   if (!o) return { ok: false, error: 'ไม่พบออเดอร์' };
   const seen = prevNote === undefined ? undefined : prevNote.replace(/\r\n/g, '\n').trim();
   const [updated] = await db.batch([
-    db.update(orders).set({ note: note ?? null, ...touch })
-      .where(and(eq(orders.id, o.id), seen === undefined ? undefined : sql`coalesce(${orders.note}, '') = ${seen}`)).returning({ id: orders.id }),
+    db
+      .update(orders)
+      .set({ note: note ?? null, ...touch })
+      .where(and(eq(orders.id, o.id), seen === undefined ? undefined : sql`coalesce(${orders.note}, '') = ${seen}`))
+      .returning({ id: orders.id }),
     auditIfChanged(db, user.id, 'order.note', 'order', o.id),
   ]);
   if (updated.length > 0) return { ok: true };
@@ -331,7 +483,9 @@ export async function listCustomers(db: Db, q?: string) {
   const s = q?.replace(/[%_\\]/g, '').trim();
   return db
     .select({
-      id: customers.id, name: customers.name, phone: customers.phone,
+      id: customers.id,
+      name: customers.name,
+      phone: customers.phone,
       orders: paidCount,
       spent: paidSpent,
       lastOrder: sql<string | null>`(select max(o.ordered_on) from orders o where o.customer_id = customers.id and o.status != 'cancelled')`,
@@ -353,8 +507,11 @@ export async function updateCustomer(db: Db, user: SessionUser, id: number, d: z
   const c = await db.query.customers.findFirst({ where: eq(customers.id, id), columns: { id: true } });
   if (!c) return { ok: false, error: 'ไม่พบลูกค้า' };
   const [updated] = await db.batch([
-    db.update(customers).set({ name: d.name, phone: d.phone ?? null, lineName: d.lineName ?? null, address: d.address ?? null, notes: d.notes ?? null, ...touch })
-      .where(and(eq(customers.id, id), d.version ? eq(customers.updatedAt, d.version) : undefined)).returning({ id: customers.id }),
+    db
+      .update(customers)
+      .set({ name: d.name, phone: d.phone ?? null, lineName: d.lineName ?? null, address: d.address ?? null, notes: d.notes ?? null, ...touch })
+      .where(and(eq(customers.id, id), d.version ? eq(customers.updatedAt, d.version) : undefined))
+      .returning({ id: customers.id }),
     auditIfChanged(db, user.id, 'customer.update', 'customer', id),
   ]);
   if (updated.length === 0) return { ok: false, error: CONFLICT_ERROR, conflict: true };

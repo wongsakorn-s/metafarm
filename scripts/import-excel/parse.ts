@@ -101,9 +101,7 @@ export function parseHiveSheet(rows: Map<number, Row>): { hives: ParsedHive[]; i
   for (const parent of hives) {
     for (const e of parent.events) {
       const key = e.type === 'brood_split' ? 'broodSourceCode' : 'queenSourceCode';
-      const children = hives.filter(
-        (h) => h[key] === parent.code && h.acquiredOn === e.occurredOn && h.acquiredPrecision === 'day',
-      );
+      const children = hives.filter((h) => h[key] === parent.code && h.acquiredOn === e.occurredOn && h.acquiredPrecision === 'day');
       if (children.length === 1) e.targetCode = children[0]!.code;
     }
   }
@@ -252,7 +250,13 @@ function parseBlock(code: string, start: number, rows: [number, Row][], issues: 
   if (supplierLines.length) {
     const first = supplierLines[0]!;
     const phone = PHONE.exec(first)?.[0] ?? null;
-    const name = clean(first.replace(PHONE, '').replace(/[_]+/g, ' ').replace(/^\(|\)$/g, '')) || first;
+    const name =
+      clean(
+        first
+          .replace(PHONE, '')
+          .replace(/[_]+/g, ' ')
+          .replace(/^\(|\)$/g, ''),
+      ) || first;
     h.supplier = { name, phone, extra: supplierLines.slice(1) };
   }
 

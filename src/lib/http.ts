@@ -24,8 +24,7 @@ export const jsonResponse = (data: unknown, status = 200): Response =>
   });
 
 /** ตอบกลับข้อผิดพลาดเป็น JSON ในรูปแบบ { error: message } */
-export const errorResponse = (message: string, status: number): Response =>
-  jsonResponse({ error: message }, status);
+export const errorResponse = (message: string, status: number): Response => jsonResponse({ error: message }, status);
 
 /** คำขอเขียนที่ไม่ใช่ฟอร์ม (เช่น PUT ไฟล์ใหญ่) ไม่ผ่านการตรวจ Origin ของ Astro — ตรวจเองว่ามาจากหน้าเว็บเราเอง (กัน CSRF) */
 export function sameOrigin(request: Request): boolean {

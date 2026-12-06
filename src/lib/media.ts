@@ -94,7 +94,10 @@ const u32le = (b: Uint8Array, o: number) => (b[o]! | (b[o + 1]! << 8) | (b[o + 2
 const concat = (parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
   return out;
 };
 
@@ -110,7 +113,10 @@ export function exifOrientation(p: Uint8Array): number {
   for (let k = 0, n = r16(ifd); k < n; k++) {
     const e = ifd + 2 + k * 12;
     if (e + 12 > p.length) break;
-    if (r16(e) === 0x0112) { const v = r16(e + 8); return v >= 1 && v <= 8 ? v : 1; }
+    if (r16(e) === 0x0112) {
+      const v = r16(e + 8);
+      return v >= 1 && v <= 8 ? v : 1;
+    }
   }
   return 1;
 }
@@ -118,12 +124,42 @@ export function exifOrientation(p: Uint8Array): number {
 /** APP1 ที่มีแค่การหมุนรูป (EXIF เล็กที่สุด) — รูปที่กล้องบันทึกตะแคงไว้ยังแสดงถูกทิศหลังลบข้อมูลอื่น */
 function orientationApp1(v: number): Uint8Array {
   return new Uint8Array([
-    0xff, 0xe1, 0x00, 0x22, // APP1 ยาว 34
-    0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // "Exif\0\0"
-    0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, // TIFF big-endian, IFD0 ที่ 8
-    0x00, 0x01, // 1 รายการ
-    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, v, 0x00, 0x00, // Orientation (SHORT) = v
-    0x00, 0x00, 0x00, 0x00, // ไม่มี IFD ถัดไป
+    0xff,
+    0xe1,
+    0x00,
+    0x22, // APP1 ยาว 34
+    0x45,
+    0x78,
+    0x69,
+    0x66,
+    0x00,
+    0x00, // "Exif\0\0"
+    0x4d,
+    0x4d,
+    0x00,
+    0x2a,
+    0x00,
+    0x00,
+    0x00,
+    0x08, // TIFF big-endian, IFD0 ที่ 8
+    0x00,
+    0x01, // 1 รายการ
+    0x01,
+    0x12,
+    0x00,
+    0x03,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    v,
+    0x00,
+    0x00, // Orientation (SHORT) = v
+    0x00,
+    0x00,
+    0x00,
+    0x00, // ไม่มี IFD ถัดไป
   ]);
 }
 
@@ -134,16 +170,29 @@ function stripJpeg(b: Uint8Array): Uint8Array | null {
   while (i < b.length) {
     if (b[i] !== 0xff || i + 1 >= b.length) return null;
     const m = b[i + 1]!;
-    if (m === 0xff) { i++; continue; } // ไบต์เติม
-    if (m === 0xda || m === 0xd9) { out.push(b.subarray(i)); return concat(out); } // ข้อมูลภาพ (SOS) ถึงท้ายไฟล์ คัดลอกตามเดิม
-    if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) { out.push(b.subarray(i, i + 2)); i += 2; continue; }
+    if (m === 0xff) {
+      i++;
+      continue;
+    } // ไบต์เติม
+    if (m === 0xda || m === 0xd9) {
+      out.push(b.subarray(i));
+      return concat(out);
+    } // ข้อมูลภาพ (SOS) ถึงท้ายไฟล์ คัดลอกตามเดิม
+    if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) {
+      out.push(b.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
     if (i + 4 > b.length) return null;
     const end = i + 2 + u16be(b, i + 2);
     if (end <= i + 3 || end > b.length) return null;
     if (m === 0xe1) {
       // EXIF/XMP: ทิ้ง · เก็บไว้แค่การหมุนรูป
       const o = exifOrientation(b.subarray(i + 4, end));
-      if (o > 1 && !orientationKept) { out.push(orientationApp1(o)); orientationKept = true; }
+      if (o > 1 && !orientationKept) {
+        out.push(orientationApp1(o));
+        orientationKept = true;
+      }
     } else if (m !== 0xed && m !== 0xfe) out.push(b.subarray(i, end)); // ทิ้ง IPTC (APP13) และความเห็น (COM) · เก็บที่เหลือ (JFIF, ICC, ตาราง, ขนาดภาพ)
     i = end;
   }
@@ -208,11 +257,17 @@ export function imageWidth(b: Uint8Array): number | null {
   while (i + 9 < b.length) {
     if (b[i] !== 0xff) return null;
     const m = b[i + 1]!;
-    if (m === 0xff) { i++; continue; }
+    if (m === 0xff) {
+      i++;
+      continue;
+    }
     // SOF0–SOF15 ยกเว้น DHT (C4) JPG (C8) DAC (CC): ความสูง @+5 ความกว้าง @+7
     if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return u16be(b, i + 7);
     if (m === 0xda || m === 0xd9) return null;
-    if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) { i += 2; continue; }
+    if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) {
+      i += 2;
+      continue;
+    }
     i += 2 + u16be(b, i + 2);
   }
   return null;

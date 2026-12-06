@@ -15,9 +15,12 @@ export async function testDb(opts: { until?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'metafarm-d1-'));
   const proxy = await getPlatformProxy<{ DB: D1Database; MEDIA: R2Bucket }>({ persist: { path: dir } });
   const d1 = proxy.env.DB;
-  const files = readdirSync('drizzle').filter((x) => x.endsWith('.sql')).sort();
+  const files = readdirSync('drizzle')
+    .filter((x) => x.endsWith('.sql'))
+    .sort();
   const apply = async (list: string[]) => {
-    for (const f of list) for (const stmt of readFileSync(join('drizzle', f), 'utf8').split('--> statement-breakpoint')) if (stmt.trim()) await d1.prepare(stmt).run();
+    for (const f of list)
+      for (const stmt of readFileSync(join('drizzle', f), 'utf8').split('--> statement-breakpoint')) if (stmt.trim()) await d1.prepare(stmt).run();
   };
   const cut = opts.until ? files.findIndex((f) => f >= opts.until!) : -1;
   await apply(cut < 0 ? files : files.slice(0, cut));
@@ -25,12 +28,18 @@ export async function testDb(opts: { until?: string } = {}) {
   const db: Db = drizzle(d1, { schema });
   await d1.batch([
     d1.prepare(`INSERT INTO species (id, name_th) VALUES (1, 'ชันโรงขนเงิน')`),
-    d1.prepare(`INSERT INTO users (id, email, name, password_hash, role, active) VALUES (1, 'owner@metafarm.local', 'เจ้าของ', 'x', 'owner', 1), (2, 'staff@metafarm.local', 'พนักงาน', 'x', 'staff', 1)`),
+    d1.prepare(
+      `INSERT INTO users (id, email, name, password_hash, role, active) VALUES (1, 'owner@metafarm.local', 'เจ้าของ', 'x', 'owner', 1), (2, 'staff@metafarm.local', 'พนักงาน', 'x', 'staff', 1)`,
+    ),
   ]);
   const owner: SessionUser = { id: 1, email: 'owner@metafarm.local', name: 'เจ้าของ', role: 'owner', mustChangePassword: false };
   const staff: SessionUser = { id: 2, email: 'staff@metafarm.local', name: 'พนักงาน', role: 'staff', mustChangePassword: false };
   return {
-    db, d1, owner, staff, migrate,
+    db,
+    d1,
+    owner,
+    staff,
+    migrate,
     /** R2 ชั่วคราว (โฟลเดอร์เดียวกับฐานข้อมูล) */
     media: proxy.env.MEDIA,
     close: async () => {

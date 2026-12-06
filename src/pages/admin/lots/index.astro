@@ -24,19 +24,35 @@ const honeyTabs = [
 
 <AdminLayout title="น้ำผึ้ง (ล็อต)" active="lots">
   <SubTabs label="หมวดน้ำผึ้ง" active="lots" tabs={honeyTabs} />
-  {Astro.url.searchParams.get('saved') === 'deleted' && <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900">ลบล็อตแล้ว — การเก็บน้ำหวานในล็อตนั้นกลับมาให้เลือกใหม่ (หรือลบในหน้ารัง ถ้าบันทึกผิด)</p>}
+  {Astro.url.searchParams.get('saved') === 'deleted' && (
+    <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900">
+      ลบล็อตแล้ว — การเก็บน้ำหวานในล็อตนั้นกลับมาให้เลือกใหม่ (หรือลบในหน้ารัง ถ้าบันทึกผิด)
+    </p>
+  )}
 
   <section class="card mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-    <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-honey-50 text-honey-700"><Icon name="honey" class="size-6" /></span>
+    <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-honey-50 text-honey-700">
+      <Icon name="honey" class="size-6" />
+    </span>
     <div class="flex-1">
       {pending.length > 0 ? (
-        <p><strong>น้ำผึ้งที่ยังไม่อยู่ในล็อต: <span data-num>{fmt(pendingMl)}</span> มล.</strong> <span class="text-muted">จากการเก็บ {pending.length} ครั้ง</span></p>
+        <p>
+          <strong>
+            น้ำผึ้งที่ยังไม่อยู่ในล็อต: <span data-num>{fmt(pendingMl)}</span> มล.
+          </strong>{' '}
+          <span class="text-muted">จากการเก็บ {pending.length} ครั้ง</span>
+        </p>
       ) : (
         <p class="text-muted">การเก็บน้ำหวานทั้งหมดอยู่ในล็อตแล้ว</p>
       )}
       {lots.length === 0 && <p class="hint">ล็อต = น้ำผึ้งที่กรองและบรรจุขวดพร้อมกันหนึ่งรอบ · ลูกค้าสแกน QR ดูได้ว่าเก็บเมื่อไรจากรังไหน</p>}
     </div>
-    {pending.length > 0 && <a class="btn-primary shrink-0" href="/admin/lots/new"><Icon name="plus" class="size-5" />สร้างล็อต</a>}
+    {pending.length > 0 && (
+      <a class="btn-primary shrink-0" href="/admin/lots/new">
+        <Icon name="plus" class="size-5" />
+        สร้างล็อต
+      </a>
+    )}
   </section>
 
   {lots.length === 0 ? (
@@ -49,10 +65,23 @@ const honeyTabs = [
       {lots.map((l) => {
         const left = l.totalMl - l.bottledMl;
         return (
-          <li><a href={`/admin/lots/${l.code}`} class="card-link flex flex-col gap-1">
-            <span class="flex flex-wrap items-baseline gap-2"><span data-num class="text-lg font-bold">{l.code}</span><span class="text-sm text-muted">เก็บ {formatThaiDate(l.harvestedFrom)}{l.harvestedFrom !== l.harvestedTo && ` – ${formatThaiDate(l.harvestedTo)}`} · {l.hives} รัง</span></span>
-            <span class="text-sm" data-num>{fmt(l.totalMl)} มล. · บรรจุแล้ว {fmt(l.bottles)} ขวด {owner && `· ขายแล้ว ${fmt(l.sold)} ขวด`}{left > 0 && <span class="text-honey-700"> · ยังไม่บรรจุ {fmt(left)} มล.</span>}</span>
-          </a></li>
+          <li>
+            <a href={`/admin/lots/${l.code}`} class="card-link flex flex-col gap-1">
+              <span class="flex flex-wrap items-baseline gap-2">
+                <span data-num class="text-lg font-bold">
+                  {l.code}
+                </span>
+                <span class="text-sm text-muted">
+                  เก็บ {formatThaiDate(l.harvestedFrom)}
+                  {l.harvestedFrom !== l.harvestedTo && ` – ${formatThaiDate(l.harvestedTo)}`} · {l.hives} รัง
+                </span>
+              </span>
+              <span class="text-sm" data-num>
+                {fmt(l.totalMl)} มล. · บรรจุแล้ว {fmt(l.bottles)} ขวด {owner && `· ขายแล้ว ${fmt(l.sold)} ขวด`}
+                {left > 0 && <span class="text-honey-700"> · ยังไม่บรรจุ {fmt(left)} มล.</span>}
+              </span>
+            </a>
+          </li>
         );
       })}
     </ul>

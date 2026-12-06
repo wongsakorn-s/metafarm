@@ -32,7 +32,9 @@ function copyDialog(): HTMLDialogElement {
   // appendChild ทีละตัว (ชนิดของ Workers ทำให้ append หลายตัวใช้ไม่ได้)
   for (const child of [h, msg, steps, open, cancel]) d.appendChild(child);
   // แตะพื้นหลังนอกกล่อง = ปิด
-  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.addEventListener('click', (e) => {
+    if (e.target === d) d.close();
+  });
   document.body.appendChild(d);
   dialog = d;
   return d;

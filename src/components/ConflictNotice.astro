@@ -21,21 +21,32 @@ const show = (k: string, x: string) => (x ? format(k, x) : '(ว่าง)');
 ---
 
 <section role="alert" aria-labelledby={`conflict-h-${form}`} class="mb-4 max-w-xl rounded-2xl border-2 border-honey-400 bg-honey-50 p-4" data-conflict>
-  <h2 id={`conflict-h-${form}`} class="font-semibold">ยังไม่ได้บันทึก — {who}{at && ` เมื่อ ${at}`}</h2>
+  <h2 id={`conflict-h-${form}`} class="font-semibold">
+    ยังไม่ได้บันทึก — {who}
+    {at && ` เมื่อ ${at}`}
+  </h2>
   {diffs.length === 0 ? (
     <p class="mt-1 text-sm">ค่าที่คุณกรอกตรงกับข้อมูลล่าสุดทุกช่อง — กดบันทึกอีกครั้งได้เลย</p>
   ) : (
     <>
-      <p class="mt-1 text-sm">ช่องที่ค่าของคุณต่างจากข้อมูลล่าสุด ({diffs.length} ช่อง) — ถ้ากดบันทึกอีกครั้ง <strong>ค่าในฟอร์มจะแทนค่าล่าสุด</strong> ช่องที่คุณไม่ได้ตั้งใจแก้ให้กด "ใช้ค่าล่าสุด"</p>
+      <p class="mt-1 text-sm">
+        ช่องที่ค่าของคุณต่างจากข้อมูลล่าสุด ({diffs.length} ช่อง) — ถ้ากดบันทึกอีกครั้ง <strong>ค่าในฟอร์มจะแทนค่าล่าสุด</strong> ช่องที่คุณไม่ได้ตั้งใจแก้ให้กด "ใช้ค่าล่าสุด"
+      </p>
       <ul class="mt-3 space-y-2">
         {diffs.map((d) => (
           <li class="rounded-xl bg-surface p-3 text-sm">
             <p class="font-medium">{d.label}</p>
             <div class="mt-1 grid gap-1 sm:grid-cols-2">
-              <p><span class="text-muted">ล่าสุด:</span> <span class="whitespace-pre-line break-words">{show(d.key, d.latest)}</span></p>
-              <p><span class="text-muted">ของคุณ:</span> <span class="whitespace-pre-line break-words">{show(d.key, d.mine)}</span></p>
+              <p>
+                <span class="text-muted">ล่าสุด:</span> <span class="whitespace-pre-line break-words">{show(d.key, d.latest)}</span>
+              </p>
+              <p>
+                <span class="text-muted">ของคุณ:</span> <span class="whitespace-pre-line break-words">{show(d.key, d.mine)}</span>
+              </p>
             </div>
-            <button type="button" class="btn-ghost mt-2 w-full sm:w-auto" data-form={form} data-use-latest={d.key} data-value={d.latest}>ใช้ค่าล่าสุด</button>
+            <button type="button" class="btn-ghost mt-2 w-full sm:w-auto" data-form={form} data-use-latest={d.key} data-value={d.latest}>
+              ใช้ค่าล่าสุด
+            </button>
           </li>
         ))}
       </ul>

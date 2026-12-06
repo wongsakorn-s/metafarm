@@ -10,7 +10,8 @@ describe('normalizeHiveCode', () => {
     expect(normalizeHiveCode('MFA12')).toBe('MFA12');
   });
   it('รูปแบบที่ไม่ใช่รหัสรัง → null (พิมพ์แค่เลขก็ null — ให้หาจากเลข)', () => {
-    for (const s of ['', '25', 'A0', 'A000', 'ABCD1', 'A123456', 'A12B', 'ก12', '12A', null, undefined]) expect(normalizeHiveCode(s as string), String(s)).toBeNull();
+    for (const s of ['', '25', 'A0', 'A000', 'ABCD1', 'A123456', 'A12B', 'ก12', '12A', null, undefined])
+      expect(normalizeHiveCode(s as string), String(s)).toBeNull();
   });
 });
 

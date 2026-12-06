@@ -24,12 +24,9 @@ describe('parseThaiDate', () => {
     expect(parseThaiDate('เมย. 2566')).toEqual({ iso: '2023-04-01', precision: 'month' });
   });
 
-  it.each([[''], ["Queen's Birthday :  "], ['ไข่อ่อนจาก AXX'], ['31 กพ. 2566'], [null]])(
-    'คืน null เมื่อไม่มีวันที่ที่ถูกต้อง: %s',
-    (input) => {
-      expect(parseThaiDate(input)).toBeNull();
-    },
-  );
+  it.each([[''], ["Queen's Birthday :  "], ['ไข่อ่อนจาก AXX'], ['31 กพ. 2566'], [null]])('คืน null เมื่อไม่มีวันที่ที่ถูกต้อง: %s', (input) => {
+    expect(parseThaiDate(input)).toBeNull();
+  });
 });
 
 describe('formatThaiDate', () => {

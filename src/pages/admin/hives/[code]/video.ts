@@ -19,7 +19,11 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
 
   const posterFor = new URL(request.url).searchParams.get('poster');
   if (posterFor) {
-    const own = await db.select({ id: hiveMedia.id }).from(hiveMedia).where(and(eq(hiveMedia.hiveId, detail.hive.id), eq(hiveMedia.kind, 'video'), eq(hiveMedia.r2Key, posterFor))).limit(1);
+    const own = await db
+      .select({ id: hiveMedia.id })
+      .from(hiveMedia)
+      .where(and(eq(hiveMedia.hiveId, detail.hive.id), eq(hiveMedia.kind, 'video'), eq(hiveMedia.r2Key, posterFor)))
+      .limit(1);
     const p = await receivePoster(getMedia(), request, posterFor, own.length > 0);
     return jsonResult({ ok: p.ok, message: p.error ?? 'ok' });
   }

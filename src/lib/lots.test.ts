@@ -16,7 +16,10 @@ describe('รหัสล็อต', () => {
 
 describe('ปริมาณ', () => {
   it('คงเหลือ = ทั้งหมด − ที่บรรจุ · บรรจุได้อีกกี่ขวด', () => {
-    const left = remainingMl(1000, [{ qty: 6, sizeMl: 50 }, { qty: 2, sizeMl: 120 }]);
+    const left = remainingMl(1000, [
+      { qty: 6, sizeMl: 50 },
+      { qty: 2, sizeMl: 120 },
+    ]);
     expect(left).toBe(460);
     expect(maxBottles(left, 120)).toBe(3);
     expect(maxBottles(left, 0)).toBe(0);
@@ -27,7 +30,12 @@ describe('ปริมาณ', () => {
 describe('ล็อตของบรรทัดออเดอร์', () => {
   it('ล็อตเดียวไม่บอกจำนวน · หลายล็อตบอกจำนวนต่อล็อต · ไม่มีล็อต = ว่าง', () => {
     expect(lotsLabel([{ code: 'H2569-10-1', qty: 5 }])).toBe('ล็อต H2569-10-1');
-    expect(lotsLabel([{ code: 'H2569-08-1', qty: 2 }, { code: 'H2569-10-1', qty: 3 }])).toBe('ล็อต H2569-08-1 ×2, H2569-10-1 ×3');
+    expect(
+      lotsLabel([
+        { code: 'H2569-08-1', qty: 2 },
+        { code: 'H2569-10-1', qty: 3 },
+      ]),
+    ).toBe('ล็อต H2569-08-1 ×2, H2569-10-1 ×3');
     expect(lotsLabel([])).toBe('');
   });
 });

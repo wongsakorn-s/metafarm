@@ -39,7 +39,11 @@ export const DELETE_DENIED = `ลบได้เฉพาะรายการ�
  * ลบบันทึกที่กรอกผิด (เหตุการณ์รัง การบรรจุขวด ล็อต): เจ้าของ/แอดมินลบได้ทุกรายการ ·
  * พนักงานลบได้เฉพาะของตัวเองภายใน 24 ชม. (แก้พิมพ์ผิดเองได้ทันที ไม่ต้องรอเจ้าของ)
  */
-export function canDeleteRecord(u: { id: number; role: string } | null | undefined, rec: { createdBy: number | null; createdAt: string }, now = Date.now()): boolean {
+export function canDeleteRecord(
+  u: { id: number; role: string } | null | undefined,
+  rec: { createdBy: number | null; createdAt: string },
+  now = Date.now(),
+): boolean {
   if (!u) return false;
   if (canManageFarm(u)) return true;
   const at = Date.parse(rec.createdAt);

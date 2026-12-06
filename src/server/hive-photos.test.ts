@@ -9,7 +9,9 @@ let t: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
   t = await testDb();
   await t.d1.batch([
-    t.d1.prepare(`INSERT INTO hives (id, code, species_id, status, for_sale, sale_price) VALUES (1, 'A1', 1, 'active', 1, 1600), (2, 'A2', 1, 'active', 0, NULL), (3, 'A3', 1, 'sold', 0, NULL)`),
+    t.d1.prepare(
+      `INSERT INTO hives (id, code, species_id, status, for_sale, sale_price) VALUES (1, 'A1', 1, 'active', 1, 1600), (2, 'A2', 1, 'active', 0, NULL), (3, 'A3', 1, 'sold', 0, NULL)`,
+    ),
   ]);
 }, 60_000);
 afterAll(() => t?.close());
@@ -18,15 +20,30 @@ const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0, 5, 1, 2, 3, 0xff, 0xda, 
 const photo = (n = 'a.jpg') => new File([jpeg], n, { type: 'image/jpeg' });
 const hive = async (code: string) => (await getHiveDetail(t.db, code))!.hive;
 const idsOf = async (code: string, kind: 'passport' | 'sale') => (await listMedia(t.db, (await hive(code)).id)).filter((m) => m.kind === kind).map((m) => m.id);
-const keysOf = async (code: string, kind: 'passport' | 'sale') => (await listMedia(t.db, (await hive(code)).id)).filter((m) => m.kind === kind).map((m) => m.r2Key!);
+const keysOf = async (code: string, kind: 'passport' | 'sale') =>
+  (await listMedia(t.db, (await hive(code)).id)).filter((m) => m.kind === kind).map((m) => m.r2Key!);
 
 describe('อัปโหลดแยกชุด', () => {
   it('รูปสมุดพก 6 รูป · รูปสำหรับขาย 6 รูป · เกินแล้วข้าม · ชุดเดียวกันไม่กินที่อีกชุด', async () => {
     const h = await hive('A1');
-    const p = await uploadImages(t.db, t.media, t.owner, h, 'passport', Array.from({ length: 7 }, () => photo()));
+    const p = await uploadImages(
+      t.db,
+      t.media,
+      t.owner,
+      h,
+      'passport',
+      Array.from({ length: 7 }, () => photo()),
+    );
     expect(p.added).toBe(6);
     expect(p.skipped).toHaveLength(1);
-    const s = await uploadImages(t.db, t.media, t.owner, h, 'sale', Array.from({ length: 6 }, () => photo()));
+    const s = await uploadImages(
+      t.db,
+      t.media,
+      t.owner,
+      h,
+      'sale',
+      Array.from({ length: 6 }, () => photo()),
+    );
     expect(s.added).toBe(6);
     expect((await uploadImages(t.db, t.media, t.owner, h, 'sale', [photo()])).added).toBe(0);
     expect(await keysOf('A1', 'sale')).toSatisfy((ks: string[]) => ks.every((k) => k.includes('/sale-')));
@@ -71,7 +88,14 @@ describe('หน้าสาธารณะ', () => {
 
   it('ยังไม่มีรูปสำหรับขายเลย → ใช้ 3 รูปแรกของสมุดพก', async () => {
     await t.d1.prepare(`INSERT INTO hives (id, code, species_id, status, for_sale, sale_price) VALUES (4, 'A4', 1, 'active', 1, 1500)`).run();
-    await uploadImages(t.db, t.media, t.owner, await hive('A4'), 'passport', Array.from({ length: 5 }, () => photo()));
+    await uploadImages(
+      t.db,
+      t.media,
+      t.owner,
+      await hive('A4'),
+      'passport',
+      Array.from({ length: 5 }, () => photo()),
+    );
     const passport = await keysOf('A4', 'passport');
     const got = (await getSaleHive(t.db, 'A4'))!;
     expect(got.photos.map((p) => p.key)).toEqual(passport.slice(0, 3));
@@ -95,11 +119,16 @@ describe('migration 0018', () => {
     try {
       await old.d1.batch([
         old.d1.prepare(`INSERT INTO hives (id, code, species_id) VALUES (1, 'A1', 1)`),
-        old.d1.prepare(`INSERT INTO hive_media (hive_id, kind, r2_key, youtube_id) VALUES (1, 'passport', 'hives/A1/passport-a.webp', NULL), (1, 'sale', 'hives/A1/sale-a.webp', NULL), (1, 'sale', 'hives/A1/sale-b.webp', NULL), (1, 'video', NULL, 'dQw4w9WgXcQ')`),
+        old.d1.prepare(
+          `INSERT INTO hive_media (hive_id, kind, r2_key, youtube_id) VALUES (1, 'passport', 'hives/A1/passport-a.webp', NULL), (1, 'sale', 'hives/A1/sale-a.webp', NULL), (1, 'sale', 'hives/A1/sale-b.webp', NULL), (1, 'video', NULL, 'dQw4w9WgXcQ')`,
+        ),
       ]);
       await old.migrate();
       const rows = (await old.d1.prepare(`SELECT kind, show_in_sale s FROM hive_media ORDER BY id`).all()).results;
-      expect(rows).toEqual([{ kind: 'passport', s: 0 }, { kind: 'video', s: 0 }]);
+      expect(rows).toEqual([
+        { kind: 'passport', s: 0 },
+        { kind: 'video', s: 0 },
+      ]);
     } finally {
       await old.close();
     }

@@ -17,7 +17,12 @@ const courses = listTraining().map((c) => ({ ...c, ...effectiveCourse(c, overrid
 Astro.response.headers.set('Cache-Control', 'public, max-age=60');
 ---
 
-<PublicLayout title="อบรม" description={`หลักสูตรอบรมการเลี้ยงและขยายรังชันโรงขนเงิน การกรองน้ำผึ้งและการแปรรูป จาก ${site.name}`} active="training" lineMessage="สนใจหลักสูตรอบรม">
+<PublicLayout
+  title="อบรม"
+  description={`หลักสูตรอบรมการเลี้ยงและขยายรังชันโรงขนเงิน การกรองน้ำผึ้งและการแปรรูป จาก ${site.name}`}
+  active="training"
+  lineMessage="สนใจหลักสูตรอบรม"
+>
   <PageHeader title="อบรม" lead={`เรียนรู้จากประสบการณ์ที่ ${site.name} เลี้ยงชันโรงขนเงินในสวนปาล์มมาตั้งแต่ปี พ.ศ. ${site.foundedYearBE}`} />
   <PlanBadge class="mt-4" />
 
@@ -25,7 +30,9 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
     {courses.map((c) => (
       <li>
         <a href={`/training/${c.slug}`} class="card-link group flex h-full flex-col">
-          <span class="mb-3 grid size-12 place-items-center rounded-2xl bg-palm-50 text-palm-700"><Icon name="training" class="size-6" /></span>
+          <span class="mb-3 grid size-12 place-items-center rounded-2xl bg-palm-50 text-palm-700">
+            <Icon name="training" class="size-6" />
+          </span>
           <h2 class="text-xl font-bold">{c.title}</h2>
           <p class="mt-1 flex-1 text-muted">{c.summary}</p>
           <p class="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -33,10 +40,15 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
             <span class="font-semibold text-palm-700">{formatPrice(c.priceThb)}</span>
             {c.priceIsSample && <SampleBadge />}
           </p>
-          <span class="mt-3 inline-flex items-center gap-1 font-medium text-palm-700">ดูรายละเอียดหลักสูตร<Icon name="chevron" class="size-4 transition-transform duration-(--duration-fast) group-hover:translate-x-0.5" /></span>
+          <span class="mt-3 inline-flex items-center gap-1 font-medium text-palm-700">
+            ดูรายละเอียดหลักสูตร
+            <Icon name="chevron" class="size-4 transition-transform duration-(--duration-fast) group-hover:translate-x-0.5" />
+          </span>
         </a>
       </li>
     ))}
   </ul>
-  <div class="mt-10"><HowToOrder kind="training" note="วันและรอบอบรมแจ้งทางแชตหรือโทรศัพท์ ยังไม่มีระบบรับสมัครออนไลน์" /></div>
+  <div class="mt-10">
+    <HowToOrder kind="training" note="วันและรอบอบรมแจ้งทางแชตหรือโทรศัพท์ ยังไม่มีระบบรับสมัครออนไลน์" />
+  </div>
 </PublicLayout>

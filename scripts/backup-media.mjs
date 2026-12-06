@@ -23,7 +23,8 @@ const DST = 'metafarm-backups';
 const MANIFEST = `${DST}/media/_manifest.txt`;
 
 const wranglerJs = join('node_modules', 'wrangler', 'bin', 'wrangler.js');
-const wrangler = (...args) => execFileSync(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+const wrangler = (...args) =>
+  execFileSync(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 
 const tmp = mkdtempSync(join(tmpdir(), 'mf-media-'));
 let exitCode = 0;
@@ -37,7 +38,12 @@ try {
   }
   const keys = [...found].sort();
   // ภาพปกของทุกวิดีโอ (ถ้ามีไฟล์) — ไม่นับเป็นรูปที่ต้องมี
-  const optional = new Set(keys.filter((k) => k.endsWith('.mp4')).map(posterKeyOf).filter((p) => !keys.includes(p)));
+  const optional = new Set(
+    keys
+      .filter((k) => k.endsWith('.mp4'))
+      .map(posterKeyOf)
+      .filter((p) => !keys.includes(p)),
+  );
   const all = [...keys, ...optional];
 
   // 2) รายชื่อที่สำรองแล้ว (ครั้งแรกยังไม่มี)
@@ -46,7 +52,9 @@ try {
   try {
     wrangler('r2', 'object', 'get', MANIFEST, '--file', manifestFile, where);
     done = new Set(readFileSync(manifestFile, 'utf8').split('\n').filter(Boolean));
-  } catch { /* ยังไม่เคยสำรอง */ }
+  } catch {
+    /* ยังไม่เคยสำรอง */
+  }
 
   const todo = all.filter((k) => !done.has(k)).slice(0, limit);
   console.log(`รูปในฐานข้อมูล ${keys.length} · ภาพปกวิดีโอ ${optional.size} · สำรองแล้ว ${done.size} · รอบนี้ ${todo.length}`);
@@ -66,18 +74,33 @@ try {
       wrangler('r2', 'object', 'put', `${DST}/media/${key}`, '--file', file, where);
       done.add(key);
     } catch (e) {
-      if (optional.has(key)) { noPoster++; continue; } // วิดีโอบางคลิปไม่มีภาพปก — ไม่ใช่ความล้มเหลว
+      if (optional.has(key)) {
+        noPoster++;
+        continue;
+      } // วิดีโอบางคลิปไม่มีภาพปก — ไม่ใช่ความล้มเหลว
       failed++;
-      console.error(`ล้มเหลว ${key}: ${String(e.stderr ?? e.message).split('\n').find((l) => l.trim()) ?? ''}`);
+      console.error(
+        `ล้มเหลว ${key}: ${
+          String(e.stderr ?? e.message)
+            .split('\n')
+            .find((l) => l.trim()) ?? ''
+        }`,
+      );
     } finally {
       if (existsSync(file)) rmSync(file);
     }
-    if ((i + 1) % 25 === 0) { saveManifest(); console.log(`  ${i + 1}/${todo.length}`); }
+    if ((i + 1) % 25 === 0) {
+      saveManifest();
+      console.log(`  ${i + 1}/${todo.length}`);
+    }
   }
   if (todo.length) saveManifest();
   const required = keys.filter((k) => done.has(k)).length;
-  console.log(`เสร็จ: สำรองใหม่ ${todo.length - failed - noPoster} รายการ · ไม่มีภาพปก ${noPoster} · ล้มเหลว ${failed} · รวมที่สำรองแล้ว ${required}/${keys.length} (รูป/วิดีโอ)`);
-  if (process.env.GITHUB_ACTIONS) console.log(`::notice::สำรองรูป: ใหม่ ${todo.length - failed - noPoster} · รวม ${required}/${keys.length}${failed ? ` · ล้มเหลว ${failed}` : ''}`);
+  console.log(
+    `เสร็จ: สำรองใหม่ ${todo.length - failed - noPoster} รายการ · ไม่มีภาพปก ${noPoster} · ล้มเหลว ${failed} · รวมที่สำรองแล้ว ${required}/${keys.length} (รูป/วิดีโอ)`,
+  );
+  if (process.env.GITHUB_ACTIONS)
+    console.log(`::notice::สำรองรูป: ใหม่ ${todo.length - failed - noPoster} · รวม ${required}/${keys.length}${failed ? ` · ล้มเหลว ${failed}` : ''}`);
   exitCode = failed ? 1 : 0;
 } finally {
   rmSync(tmp, { recursive: true, force: true });

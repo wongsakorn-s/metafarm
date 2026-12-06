@@ -5,7 +5,19 @@
 // ตรวจโดย `bun run check:leaks` (สแกนทุกหน้าสมุดพกหาข้อมูลลับ) — แก้ไฟล์นี้แล้วควรรันซ้ำ
 import { alias } from 'drizzle-orm/sqlite-core';
 import { and, asc, desc, eq, inArray, like, or, sql } from 'drizzle-orm';
-import { galleryPhotos, hiveEvents, hiveMedia, hives, honeyLots, lotSources, productPhotos, productVariants, products, settings, species } from '../db/schema.ts';
+import {
+  galleryPhotos,
+  hiveEvents,
+  hiveMedia,
+  hives,
+  honeyLots,
+  lotSources,
+  productPhotos,
+  productVariants,
+  products,
+  settings,
+  species,
+} from '../db/schema.ts';
 import { provinceOf } from '../lib/place.ts';
 import type { Db } from './db.ts';
 import { byCode } from './hives.ts';
@@ -98,7 +110,11 @@ export async function getPublicHive(db: Db, code: string): Promise<PublicHive | 
       .limit(1)
       .then((r) => r[0]),
     db
-      .select({ code: hives.code, viaQueen: sql<boolean>`${hives.queenSourceHiveId} = ${row.id}`, viaBrood: sql<boolean>`${hives.broodSourceHiveId} = ${row.id}` })
+      .select({
+        code: hives.code,
+        viaQueen: sql<boolean>`${hives.queenSourceHiveId} = ${row.id}`,
+        viaBrood: sql<boolean>`${hives.broodSourceHiveId} = ${row.id}`,
+      })
       .from(hives)
       .where(or(eq(hives.queenSourceHiveId, row.id), eq(hives.broodSourceHiveId, row.id)))
       .orderBy(...byCode()),
@@ -168,7 +184,16 @@ export interface PublicProduct {
 /** สินค้าที่เปิดแสดง (published) พร้อมตัวเลือกขนาด/ราคา */
 export async function getPublicProducts(db: Db, slug?: string): Promise<PublicProduct[]> {
   const prods = await db
-    .select({ id: products.id, slug: products.slug, name: products.name, category: products.category, description: products.description, imageKey: products.imageKey, videoKey: products.videoKey, videoYoutubeId: products.videoYoutubeId })
+    .select({
+      id: products.id,
+      slug: products.slug,
+      name: products.name,
+      category: products.category,
+      description: products.description,
+      imageKey: products.imageKey,
+      videoKey: products.videoKey,
+      videoYoutubeId: products.videoYoutubeId,
+    })
     .from(products)
     .where(and(eq(products.published, true), slug ? eq(products.slug, slug) : undefined))
     .orderBy(asc(products.sortOrder), asc(products.id));
@@ -176,7 +201,12 @@ export async function getPublicProducts(db: Db, slug?: string): Promise<PublicPr
   const photoRows = await db
     .select({ productId: productPhotos.productId, key: productPhotos.r2Key })
     .from(productPhotos)
-    .where(inArray(productPhotos.productId, prods.map((p) => p.id)))
+    .where(
+      inArray(
+        productPhotos.productId,
+        prods.map((p) => p.id),
+      ),
+    )
     .orderBy(desc(productPhotos.sortOrder), desc(productPhotos.id));
   const variants = await db
     .select({
@@ -190,19 +220,37 @@ export async function getPublicProducts(db: Db, slug?: string): Promise<PublicPr
       harvestYearBe: productVariants.harvestYearBe,
     })
     .from(productVariants)
-    .where(and(inArray(productVariants.productId, prods.map((p) => p.id)), eq(productVariants.hidden, false))) // ขนาดที่ซ่อน (เลิกขาย) ไม่แสดง
+    .where(
+      and(
+        inArray(
+          productVariants.productId,
+          prods.map((p) => p.id),
+        ),
+        eq(productVariants.hidden, false),
+      ),
+    ) // ขนาดที่ซ่อน (เลิกขาย) ไม่แสดง
     .orderBy(asc(productVariants.sortOrder), asc(productVariants.id));
-  return prods
-    .map(({ id, videoKey, videoYoutubeId, ...p }) => ({
-      video: publicVideo({ key: videoKey, youtubeId: videoYoutubeId }),
-      ...p,
-      photos: photoRows.filter((x) => x.productId === id).map((x) => ({ key: x.key })),
-      variants: variants
-        .filter((v) => v.productId === id)
-        .map((v) => ({ id: v.id, label: v.label, sizeMl: v.sizeMl, priceThb: v.priceThb, priceIsSample: !v.priceConfirmed, inStock: !!v.inStock, harvestYearBe: v.harvestYearBe })),
-    }))
-    // สินค้าที่ยังไม่มีตัวเลือก/ราคา ไม่แสดง (ไม่งั้น "ราคาเริ่มต้น" = Math.min() ของว่าง = ∞)
-    .filter((p) => p.variants.length > 0);
+  return (
+    prods
+      .map(({ id, videoKey, videoYoutubeId, ...p }) => ({
+        video: publicVideo({ key: videoKey, youtubeId: videoYoutubeId }),
+        ...p,
+        photos: photoRows.filter((x) => x.productId === id).map((x) => ({ key: x.key })),
+        variants: variants
+          .filter((v) => v.productId === id)
+          .map((v) => ({
+            id: v.id,
+            label: v.label,
+            sizeMl: v.sizeMl,
+            priceThb: v.priceThb,
+            priceIsSample: !v.priceConfirmed,
+            inStock: !!v.inStock,
+            harvestYearBe: v.harvestYearBe,
+          })),
+      }))
+      // สินค้าที่ยังไม่มีตัวเลือก/ราคา ไม่แสดง (ไม่งั้น "ราคาเริ่มต้น" = Math.min() ของว่าง = ∞)
+      .filter((p) => p.variants.length > 0)
+  );
 }
 
 export interface SaleHiveCard {
@@ -318,7 +366,10 @@ export async function getSaleHive(db: Db, code: string): Promise<SaleHiveDetail 
 /** รายการ URL สาธารณะที่ให้ search engine เก็บได้ (sitemap) — คืนเฉพาะรหัสรัง/slug ไม่มีข้อมูลอื่น */
 export async function getSitemapData(db: Db) {
   const [allHives, sale, prods] = await Promise.all([
-    db.select({ code: hives.code }).from(hives).orderBy(...byCode()),
+    db
+      .select({ code: hives.code })
+      .from(hives)
+      .orderBy(...byCode()),
     getSaleHives(db),
     getPublicProducts(db),
   ]);
@@ -368,12 +419,14 @@ export async function getSampleHives(db: Db, limit = 8): Promise<{ code: string;
   const rows = await db
     .select({ code: hives.code, key: photo })
     .from(hives)
-    .where(and(
-      eq(hives.status, 'active'),
-      sql`hives.origin != 'unknown' and hives.acquired_on is not null and hives.queen_born_on is not null`,
-      sql`(hives.notes is null or hives.notes not like '%???%')`,
-      sql`exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`,
-    ))
+    .where(
+      and(
+        eq(hives.status, 'active'),
+        sql`hives.origin != 'unknown' and hives.acquired_on is not null and hives.queen_born_on is not null`,
+        sql`(hives.notes is null or hives.notes not like '%???%')`,
+        sql`exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`,
+      ),
+    )
     .orderBy(sql`random()`)
     .limit(limit);
   return rows.filter((r): r is { code: string; key: string } => !!r.key);
@@ -397,11 +450,18 @@ export async function listHivesByCategory(db: Db, category: HiveCategory): Promi
   const photo = sql<string | null>`(select m.r2_key from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null
     order by (m.r2_key like '%/passport-%') desc, m.id desc limit 1)`;
   const where =
-    category === 'bred' ? inArray(hives.origin, ['split', 'queen_bred'])
-    : category === 'sold' ? eq(hives.status, 'sold')
-    : category === 'active' ? eq(hives.status, 'active')
-    : undefined;
-  return db.select({ code: hives.code, key: photo, status: hives.status }).from(hives).where(where).orderBy(...byCode());
+    category === 'bred'
+      ? inArray(hives.origin, ['split', 'queen_bred'])
+      : category === 'sold'
+        ? eq(hives.status, 'sold')
+        : category === 'active'
+          ? eq(hives.status, 'active')
+          : undefined;
+  return db
+    .select({ code: hives.code, key: photo, status: hives.status })
+    .from(hives)
+    .where(where)
+    .orderBy(...byCode());
 }
 
 /**
@@ -414,7 +474,12 @@ export async function searchHiveCodes(db: Db, q: string, limit = 12): Promise<st
   const where = /^\d{1,5}$/.test(term)
     ? sql`cast(substr(hives.code, length(rtrim(hives.code, '0123456789')) + 1) as integer) = ${Number(term)}`
     : like(hives.code, `${term}%`);
-  const rows = await db.select({ code: hives.code }).from(hives).where(where).orderBy(...byCode()).limit(limit);
+  const rows = await db
+    .select({ code: hives.code })
+    .from(hives)
+    .where(where)
+    .orderBy(...byCode())
+    .limit(limit);
   return rows.map((r) => r.code);
 }
 
@@ -448,21 +513,36 @@ export async function getGallery(db: Db): Promise<PublicGalleryPhoto[]> {
 export async function isPublicMediaKey(db: Db, key: string): Promise<boolean> {
   // รูป Gallery: เปิดทุกรูปที่ยังอยู่ในตาราง (ลบแล้ว = 404)
   if (key.startsWith('gallery/')) {
-    const g = await db.select({ one: sql<number>`1` }).from(galleryPhotos).where(eq(galleryPhotos.r2Key, key)).limit(1);
+    const g = await db
+      .select({ one: sql<number>`1` })
+      .from(galleryPhotos)
+      .where(eq(galleryPhotos.r2Key, key))
+      .limit(1);
     return g.length > 0;
   }
   // รูปสินค้า: เปิดเฉพาะสินค้าที่แสดงบนเว็บ (published) และเป็นรูปปัจจุบันของสินค้านั้น
   if (key.startsWith('products/')) {
-    const p = await db.select({ one: sql<number>`1` }).from(products).where(and(eq(products.imageKey, key), eq(products.published, true))).limit(1);
+    const p = await db
+      .select({ one: sql<number>`1` })
+      .from(products)
+      .where(and(eq(products.imageKey, key), eq(products.published, true)))
+      .limit(1);
     if (p.length > 0) return true;
-    const q = await db.select({ one: sql<number>`1` }).from(productPhotos).innerJoin(products, eq(products.id, productPhotos.productId)).where(and(eq(productPhotos.r2Key, key), eq(products.published, true))).limit(1);
+    const q = await db
+      .select({ one: sql<number>`1` })
+      .from(productPhotos)
+      .innerJoin(products, eq(products.id, productPhotos.productId))
+      .where(and(eq(productPhotos.r2Key, key), eq(products.published, true)))
+      .limit(1);
     return q.length > 0;
   }
   const row = await db
     .select({ one: sql<number>`1` })
     .from(hiveMedia)
     .innerJoin(hives, eq(hives.id, hiveMedia.hiveId))
-    .where(and(eq(hiveMedia.r2Key, key), or(eq(hiveMedia.kind, 'passport'), and(eq(hiveMedia.kind, 'sale'), eq(hives.forSale, true), eq(hives.status, 'active')))))
+    .where(
+      and(eq(hiveMedia.r2Key, key), or(eq(hiveMedia.kind, 'passport'), and(eq(hiveMedia.kind, 'sale'), eq(hives.forSale, true), eq(hives.status, 'active')))),
+    )
     .limit(1);
   return row.length > 0;
 }
@@ -470,13 +550,29 @@ export async function isPublicMediaKey(db: Db, key: string): Promise<boolean> {
 /** วิดีโอไฟล์ที่เปิดสาธารณะได้: วิดีโอของรัง (แสดงในสมุดพก) หรือวิดีโอแนะนำฟาร์มที่ตั้งไว้ในหน้าแรก */
 export async function isPublicVideoKey(db: Db, rawKey: string): Promise<boolean> {
   const key = rawKey.replace(/\.jpg$/, '.mp4'); // ภาพปกเปิดได้เมื่อวิดีโอของมันเปิดได้
-  const hive = await db.select({ one: sql<number>`1` }).from(hiveMedia).where(and(eq(hiveMedia.r2Key, key), eq(hiveMedia.kind, 'video'))).limit(1);
+  const hive = await db
+    .select({ one: sql<number>`1` })
+    .from(hiveMedia)
+    .where(and(eq(hiveMedia.r2Key, key), eq(hiveMedia.kind, 'video')))
+    .limit(1);
   if (hive.length > 0) return true;
-  const home = await db.select({ one: sql<number>`1` }).from(settings).where(and(eq(settings.key, 'home.videoKey'), eq(settings.value, key))).limit(1);
+  const home = await db
+    .select({ one: sql<number>`1` })
+    .from(settings)
+    .where(and(eq(settings.key, 'home.videoKey'), eq(settings.value, key)))
+    .limit(1);
   if (home.length > 0) return true;
-  const prod = await db.select({ one: sql<number>`1` }).from(products).where(and(eq(products.videoKey, key), eq(products.published, true))).limit(1);
+  const prod = await db
+    .select({ one: sql<number>`1` })
+    .from(products)
+    .where(and(eq(products.videoKey, key), eq(products.published, true)))
+    .limit(1);
   if (prod.length > 0) return true;
-  const gal = await db.select({ one: sql<number>`1` }).from(galleryPhotos).where(and(eq(galleryPhotos.r2Key, key), eq(galleryPhotos.mediaType, 'video'))).limit(1);
+  const gal = await db
+    .select({ one: sql<number>`1` })
+    .from(galleryPhotos)
+    .where(and(eq(galleryPhotos.r2Key, key), eq(galleryPhotos.mediaType, 'video')))
+    .limit(1);
   return gal.length > 0;
 }
 
@@ -486,12 +582,25 @@ export async function isPublicVideoKey(db: Db, rawKey: string): Promise<boolean>
  * ข้อมูลล็อตสำหรับลูกค้าที่สแกน QR: รหัส ช่วงวันที่เก็บ และรังที่ให้น้ำผึ้ง (ลิงก์ไปสมุดพก)
  * ⚠️ ห้ามเพิ่ม: ต้นทุน จำนวนที่ขาย ลูกค้า หรือปริมาณรวม — ข้อมูลหลังบ้าน
  */
-export interface PublicLot { code: string; harvestedFrom: string; harvestedTo: string; hives: string[] }
+export interface PublicLot {
+  code: string;
+  harvestedFrom: string;
+  harvestedTo: string;
+  hives: string[];
+}
 export async function getPublicLot(db: Db, code: string): Promise<PublicLot | null> {
-  const [lot] = await db.select({ id: honeyLots.id, code: honeyLots.code, harvestedFrom: honeyLots.harvestedFrom, harvestedTo: honeyLots.harvestedTo }).from(honeyLots).where(eq(honeyLots.code, code)).limit(1);
+  const [lot] = await db
+    .select({ id: honeyLots.id, code: honeyLots.code, harvestedFrom: honeyLots.harvestedFrom, harvestedTo: honeyLots.harvestedTo })
+    .from(honeyLots)
+    .where(eq(honeyLots.code, code))
+    .limit(1);
   if (!lot) return null;
-  const rows = await db.selectDistinct({ code: hives.code, id: hives.id }).from(lotSources)
-    .innerJoin(hiveEvents, eq(hiveEvents.id, lotSources.eventId)).innerJoin(hives, eq(hives.id, hiveEvents.hiveId))
-    .where(eq(lotSources.lotId, lot.id)).orderBy(...byCode());
+  const rows = await db
+    .selectDistinct({ code: hives.code, id: hives.id })
+    .from(lotSources)
+    .innerJoin(hiveEvents, eq(hiveEvents.id, lotSources.eventId))
+    .innerJoin(hives, eq(hives.id, hiveEvents.hiveId))
+    .where(eq(lotSources.lotId, lot.id))
+    .orderBy(...byCode());
   return { code: lot.code, harvestedFrom: lot.harvestedFrom, harvestedTo: lot.harvestedTo, hives: rows.map((r) => r.code) };
 }

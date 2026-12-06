@@ -28,7 +28,13 @@ describe('csvCell', () => {
 
 describe('toCsv', () => {
   it('มี BOM, CRLF, หัวตาราง', () => {
-    const out = toCsv(['รหัส', 'ยอด'], [['S2569-001', 350], ['S2569-002', null]]);
+    const out = toCsv(
+      ['รหัส', 'ยอด'],
+      [
+        ['S2569-001', 350],
+        ['S2569-002', null],
+      ],
+    );
     expect(out.startsWith('﻿')).toBe(true);
     expect(out).toBe('﻿รหัส,ยอด\r\nS2569-001,350\r\nS2569-002,\r\n');
   });

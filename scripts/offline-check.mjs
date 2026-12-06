@@ -18,7 +18,8 @@ const page = await ctx.newPage();
 const pageErrors = [];
 // WebKit บันทึกคำขอที่เน็ตตัดเป็น "…due to access control checks" แม้โค้ดจับ error เองแล้ว (send() ใน outbox.ts)
 // และแถบเครื่องมือ astro dev (audit-*.js) ดึงรูปตอนเน็ตตัด — สองอย่างนี้ไม่ใช่ error ของหน้าเว็บ
-const noise = (msg) => (useWebkit && /due to access control checks/.test(msg)) || /Failed to fetch dynamically imported module: \S+\/node_modules\/\.vite\/deps\/audit-/.test(msg);
+const noise = (msg) =>
+  (useWebkit && /due to access control checks/.test(msg)) || /Failed to fetch dynamically imported module: \S+\/node_modules\/\.vite\/deps\/audit-/.test(msg);
 page.on('pageerror', (e) => {
   const msg = e.message + (e.stack ? ` @ ${e.stack.split(/\r?\n/).slice(0, 3).join(' < ')}` : '');
   if (!noise(msg)) pageErrors.push(msg);
@@ -26,7 +27,13 @@ page.on('pageerror', (e) => {
 page.on('dialog', (d) => d.accept());
 
 let failed = 0;
-const check = (cond, good, bad) => { if (cond) console.log(`   ✅ ${good}`); else { failed++; console.log(`   ❌ ${bad}`); } };
+const check = (cond, good, bad) => {
+  if (cond) console.log(`   ✅ ${good}`);
+  else {
+    failed++;
+    console.log(`   ❌ ${bad}`);
+  }
+};
 console.log(`check:offline (${useWebkit ? 'WebKit / iPhone' : 'Chromium / Android'})`);
 
 const login = async () => {
@@ -45,11 +52,19 @@ const badge = page.locator('[data-outbox-badge]');
 const badgeText = async () => ((await badge.isVisible()) ? (await page.textContent('[data-outbox-text]'))?.trim() : '');
 // รอสคริปต์คิวรอส่งพร้อมก่อน (กดก่อนสคริปต์โหลด = ส่งฟอร์มแบบปกติ)
 const ready = () => page.waitForSelector('body[data-outbox-ready]', { timeout: 15000 });
-const hivePage = async () => { await page.goto(`${BASE}/admin/hives/${HIVE}`); await ready(); };
-const timelineCount = async (text, code = HIVE) => { await page.goto(`${BASE}/admin/hives/${code}`); await ready(); return page.locator(`#timeline li:has-text("${text}")`).count(); };
+const hivePage = async () => {
+  await page.goto(`${BASE}/admin/hives/${HIVE}`);
+  await ready();
+};
+const timelineCount = async (text, code = HIVE) => {
+  await page.goto(`${BASE}/admin/hives/${code}`);
+  await ready();
+  return page.locator(`#timeline li:has-text("${text}")`).count();
+};
 // ตัดเน็ต: Chromium ใช้โหมดออฟไลน์จริง · WebKit ใช้การตัดคำขอที่ไปเซิร์ฟเวอร์แทน
 // (โหมดออฟไลน์ของ Playwright บน WebKit อ่านไฟล์/Blob ในเครื่องไม่ได้ด้วย — iPhone จริงในโหมดเครื่องบินอ่านได้)
-const blockServer = (route) => (route.request().method() === 'POST' || route.request().resourceType() === 'fetch' ? route.abort('internetdisconnected') : route.continue());
+const blockServer = (route) =>
+  route.request().method() === 'POST' || route.request().resourceType() === 'fetch' ? route.abort('internetdisconnected') : route.continue();
 const goOffline = async () => {
   if (useWebkit) await ctx.route(`${BASE}/admin/**`, blockServer);
   else await ctx.setOffline(true);
@@ -71,7 +86,10 @@ const record = async (summary, fill, button) => {
 };
 // พิมพ์จนค่าเข้าจริง — Playwright บน WebKit พิมพ์ไม่ติดถ้าสั่งทันทีหลังกล่อง <details> เปิด (คนจริงไม่เจอ)
 const type = async (sel, value) => {
-  for (let i = 0; i < 10 && (await page.inputValue(sel)) !== value; i++) { await page.fill(sel, value); if ((await page.inputValue(sel)) !== value) await page.waitForTimeout(200); }
+  for (let i = 0; i < 10 && (await page.inputValue(sel)) !== value; i++) {
+    await page.fill(sel, value);
+    if ((await page.inputValue(sel)) !== value) await page.waitForTimeout(200);
+  }
 };
 const note = (text) => record('หมายเหตุ', () => type('#n-note', text), 'บันทึกหมายเหตุ');
 
@@ -81,7 +99,14 @@ console.log('\n1) สัญญาณหลุด: บันทึก 3 ราย
   await goOffline();
   const ml = String(700 + Number(tag.slice(-2)));
   // หมายเหตุมีรหัสรอบนี้ — นับเฉพาะรายการของรอบนี้ (ปริมาณอย่างเดียวซ้ำกับรอบก่อนได้)
-  await record('เก็บน้ำหวาน', async () => { await type('#h-ml', ml); await type('#h-note', `honey ${tag}`); }, 'บันทึกการเก็บน้ำหวาน');
+  await record(
+    'เก็บน้ำหวาน',
+    async () => {
+      await type('#h-ml', ml);
+      await type('#h-note', `honey ${tag}`);
+    },
+    'บันทึกการเก็บน้ำหวาน',
+  );
   await page.locator('[data-outbox-note]').first().waitFor({ timeout: 20000 });
   const msg = (await page.locator('#form-honey [data-outbox-note]').textContent()) ?? '';
   const cleared = (await page.inputValue('#h-ml')) === '';
@@ -90,7 +115,11 @@ console.log('\n1) สัญญาณหลุด: บันทึก 3 ราย
   await note(`offline-2 ${tag}`);
   await page.waitForFunction(() => document.querySelector('[data-outbox-text]')?.textContent?.includes('3'), null, { timeout: 20000 }).catch(() => {});
   pendingBg = await badgeBg();
-  check(msg.includes('เก็บไว้ในเครื่องแล้ว') && cleared && (await badgeText()) === 'รอส่ง 3', 'ออฟไลน์: "เก็บไว้ในเครื่องแล้ว" · ช่องว่างพร้อมบันทึกต่อ · แถบ "รอส่ง 3"', `ไม่เข้าคิว (${msg} / ${await badgeText()})`);
+  check(
+    msg.includes('เก็บไว้ในเครื่องแล้ว') && cleared && (await badgeText()) === 'รอส่ง 3',
+    'ออฟไลน์: "เก็บไว้ในเครื่องแล้ว" · ช่องว่างพร้อมบันทึกต่อ · แถบ "รอส่ง 3"',
+    `ไม่เข้าคิว (${msg} / ${await badgeText()})`,
+  );
   const logoutConfirm = await page.getAttribute('form[action="/admin/logout"]', 'data-confirm');
   check(logoutConfirm?.includes('ยังมี 3 รายการ'), 'ออกจากระบบระหว่างมีรายการค้าง → เตือนก่อน', 'ไม่เตือนตอนออกจากระบบ: ' + logoutConfirm);
   await goOnline();
@@ -142,7 +171,12 @@ console.log('\n4) ข้อมูลผิด: ออนไลน์ = แจ้
   await record('แยกไข่อ่อน', () => type('#b-t', 'A99999'), 'บันทึกการแยกรัง');
   await page.waitForLoadState('load');
   // ข้อความผิดอยู่ใต้ช่องรังปลายทางในฟอร์มที่เปิดอยู่ (เห็นตรงที่กด)
-  const alert = (await page.locator('#form-brood .error').first().textContent().catch(() => '')) ?? '';
+  const alert =
+    (await page
+      .locator('#form-brood .error')
+      .first()
+      .textContent()
+      .catch(() => '')) ?? '';
   check(/A99999/.test(alert) && !(await badge.isVisible()), 'ออนไลน์ + รหัสรังผิด → แจ้งข้อผิดพลาดในหน้าเลย (ไม่เข้าคิว)', 'ไม่แจ้งข้อผิดพลาด: ' + alert);
   await hivePage();
   await goOffline();
@@ -156,7 +190,10 @@ console.log('\n4) ข้อมูลผิด: ออนไลน์ = แจ้
   const text = (await item.textContent()) ?? '';
   check(text.includes('ส่งไม่ผ่าน') && text.includes('A99999'), 'สัญญาณกลับ → ค้างในหน้า "รอส่ง" พร้อมเหตุผล (รหัสรังผิด)', 'ไม่บอกเหตุผล: ' + text.slice(0, 120));
   await item.locator('button:has-text("ลบรายการนี้")').click();
-  await page.locator('#empty').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  await page
+    .locator('#empty')
+    .waitFor({ state: 'visible', timeout: 10000 })
+    .catch(() => {});
   check(await page.locator('#empty').isVisible(), 'ลบรายการที่ผิดได้ (ถามยืนยัน)', 'ลบรายการไม่ได้');
 }
 
@@ -174,8 +211,15 @@ console.log('\n5) ล็อกอินหมดอายุระหว่า�
   check(stuckBg !== pendingBg, `แถบ "ต้องแก้" เปลี่ยนสี (${pendingBg} → ${stuckBg})`, `แถบ "ต้องแก้" สีเดียวกับ "รอส่ง" (${stuckBg})`);
   await login();
   await page.goto(BASE + '/admin/outbox');
-  await page.locator('#empty').waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
-  check(stuck.includes('ต้องแก้ 1') && (await timelineCount(`session ${tag}`)) === 1, 'หมดอายุ → แถบ "ต้องแก้ 1" · ล็อกอินใหม่ → ส่งต่อเองครบ', `รายการหาย/ไม่ส่งต่อ (${stuck})`);
+  await page
+    .locator('#empty')
+    .waitFor({ state: 'visible', timeout: 20000 })
+    .catch(() => {});
+  check(
+    stuck.includes('ต้องแก้ 1') && (await timelineCount(`session ${tag}`)) === 1,
+    'หมดอายุ → แถบ "ต้องแก้ 1" · ล็อกอินใหม่ → ส่งต่อเองครบ',
+    `รายการหาย/ไม่ส่งต่อ (${stuck})`,
+  );
 }
 
 console.log('\n6) รูปตอนออฟไลน์ → เก็บในเครื่อง → ส่งเองได้รูปเดียว');
@@ -185,19 +229,36 @@ console.log('\n6) รูปตอนออฟไลน์ → เก็บใน
   const count = () => page.locator('img[src^="/media/hives/"]').count();
   const before = await count();
   await goOffline();
-  await page.locator('#set-passport input[type=file]').first().evaluate(async (el) => {
-    const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 750;
-    const g = cv.getContext('2d'); g.fillStyle = '#2f6fb3'; g.fillRect(0, 0, 1000, 750);
-    const f = new File([await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))], 'offline.jpg', { type: 'image/jpeg' });
-    const dt = new DataTransfer(); dt.items.add(f); el.files = dt.files;
-  });
+  await page
+    .locator('#set-passport input[type=file]')
+    .first()
+    .evaluate(async (el) => {
+      const cv = document.createElement('canvas');
+      cv.width = 1000;
+      cv.height = 750;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#2f6fb3';
+      g.fillRect(0, 0, 1000, 750);
+      const f = new File([await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))], 'offline.jpg', { type: 'image/jpeg' });
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      el.files = dt.files;
+    });
   await page.click('#set-passport button[type=submit]');
-  await page.locator('#set-passport [data-upload-status]').filter({ hasText: 'เก็บไว้ในเครื่องแล้ว' }).waitFor({ timeout: 30000 }).catch(() => {});
+  await page
+    .locator('#set-passport [data-upload-status]')
+    .filter({ hasText: 'เก็บไว้ในเครื่องแล้ว' })
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
   const st = (await page.textContent('#set-passport [data-upload-status]'))?.trim() ?? '';
   await goOnline();
   await waitDrained();
   await page.reload();
-  check(st.includes('เก็บไว้ในเครื่องแล้ว') && (await count()) === before + 1, 'รูปตอนออฟไลน์ → "เก็บไว้ในเครื่องแล้ว" → สัญญาณกลับ ได้รูปเพิ่ม 1 รูป', `รูปไม่ถูกส่ง/ซ้ำ (${st}, ${before} → ${await count()})`);
+  check(
+    st.includes('เก็บไว้ในเครื่องแล้ว') && (await count()) === before + 1,
+    'รูปตอนออฟไลน์ → "เก็บไว้ในเครื่องแล้ว" → สัญญาณกลับ ได้รูปเพิ่ม 1 รูป',
+    `รูปไม่ถูกส่ง/ซ้ำ (${st}, ${before} → ${await count()})`,
+  );
 }
 
 console.log('\n7) มีรายการรอส่ง: แถบ "รอส่ง" ไม่ทับปุ่มบันทึกที่ติดล่างจอ');
@@ -224,7 +285,11 @@ console.log('\n7) มีรายการรอส่ง: แถบ "รอส�
       });
       return { gap: Math.round(bar.top - b.bottom), hits, badge: b.height > 0 && b.top >= 0 };
     });
-    check(r.gap >= 4 && r.hits.length > 0 && r.hits.every(Boolean) && r.badge, `${path}: แถบรอส่งอยู่เหนือแถบบันทึก (ห่าง ${r.gap}px) · แตะปุ่มบันทึกได้ทุกปุ่ม`, `${path}: แถบรอส่งทับแถบบันทึก (${JSON.stringify(r)})`);
+    check(
+      r.gap >= 4 && r.hits.length > 0 && r.hits.every(Boolean) && r.badge,
+      `${path}: แถบรอส่งอยู่เหนือแถบบันทึก (ห่าง ${r.gap}px) · แตะปุ่มบันทึกได้ทุกปุ่ม`,
+      `${path}: แถบรอส่งทับแถบบันทึก (${JSON.stringify(r)})`,
+    );
   }
   await page.unroute(`**/admin/hives/${HIVE}`, hold);
   await hivePage();
@@ -241,19 +306,32 @@ console.log('\n8) คิวถ่ายรูป: ส่งไม่ได้แ
 {
   await page.goto(BASE + '/admin/photos');
   const code = await page.locator('#queue > li').first().getAttribute('data-code');
-  const photoCount = async () => { await page.goto(`${BASE}/admin/hives/${code}/media`); return page.locator('img[src^="/media/hives/"]').count(); };
+  const photoCount = async () => {
+    await page.goto(`${BASE}/admin/hives/${code}/media`);
+    return page.locator('img[src^="/media/hives/"]').count();
+  };
   const before = await photoCount();
   await page.goto(BASE + '/admin/photos');
   await ready();
   const li = page.locator(`#queue > li[data-code="${code}"]`);
   // จำลองพื้นที่เต็ม: เก็บลงเครื่องไม่ได้
-  await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
   await goOffline();
   await li.locator('input[type=file]:not([capture])').evaluate(async (el) => {
-    const cv = document.createElement('canvas'); cv.width = 900; cv.height = 700;
-    const g = cv.getContext('2d'); g.fillStyle = '#7a9e3b'; g.fillRect(0, 0, 900, 700);
+    const cv = document.createElement('canvas');
+    cv.width = 900;
+    cv.height = 700;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#7a9e3b';
+    g.fillRect(0, 0, 900, 700);
     const f = new File([await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))], 'queue.jpg', { type: 'image/jpeg' });
-    const dt = new DataTransfer(); dt.items.add(f); el.files = dt.files;
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    el.files = dt.files;
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
   const retry = li.locator('[data-retry]');
@@ -262,7 +340,11 @@ console.log('\n8) คิวถ่ายรูป: ส่งไม่ได้แ
   check((await retry.isVisible()) && st.includes('รูปยังอยู่ในหน้านี้'), 'ส่ง/เก็บไม่ได้ → บอกว่ารูปยังอยู่ · มีปุ่ม "ส่งอีกครั้ง"', `ไม่มีปุ่มส่งอีกครั้ง (${st})`);
   await goOnline();
   await retry.click();
-  await li.locator('[data-state]').filter({ hasText: 'บันทึก' }).waitFor({ timeout: 30000 }).catch(() => {});
+  await li
+    .locator('[data-state]')
+    .filter({ hasText: 'บันทึก' })
+    .waitFor({ timeout: 30000 })
+    .catch(() => {});
   const done = (await li.locator('[data-state]').textContent())?.trim() ?? '';
   const hidden = !(await retry.isVisible());
   const n = await photoCount();
@@ -292,7 +374,11 @@ console.log('\n9) คำตอบขาดกลางทาง (เซิร์
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await waitDrained();
   const n = await timelineCount(`cut-reply ${tag}`);
-  check(hits >= 1 && after === 'รอส่ง 1' && n === 1, 'คำตอบขาด → ยังเป็น "รอส่ง" (ไม่ใช่ต้องแก้) → ส่งซ้ำ → มีรายการเดียว', `ผิด (ส่ง ${hits} ครั้ง · แถบ "${after}" · พบ ${n})`);
+  check(
+    hits >= 1 && after === 'รอส่ง 1' && n === 1,
+    'คำตอบขาด → ยังเป็น "รอส่ง" (ไม่ใช่ต้องแก้) → ส่งซ้ำ → มีรายการเดียว',
+    `ผิด (ส่ง ${hits} ครั้ง · แถบ "${after}" · พบ ${n})`,
+  );
 }
 
 console.log('\n10) รายการที่เซิร์ฟเวอร์ขัดข้องไม่ขวางรายการอื่น · เว้นระยะก่อนลองเอง · "ส่งตอนนี้" ส่งทันที');
@@ -321,7 +407,10 @@ console.log('\n10) รายการที่เซิร์ฟเวอร์�
   check(text.includes('จะลองเองอีกครั้ง'), 'เซิร์ฟเวอร์ขัดข้อง → เว้นระยะ บอกเวลาที่จะลองเองครั้งถัดไป', 'ไม่บอกเวลาลองครั้งถัดไป: ' + text.slice(0, 120));
   await page.unroute(`**/admin/hives/${HIVE}`, busy);
   await page.click('#send-now');
-  await page.locator('#empty').waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  await page
+    .locator('#empty')
+    .waitFor({ state: 'visible', timeout: 20000 })
+    .catch(() => {});
   const sent = await page.locator('#empty').isVisible();
   check(sent && (await timelineCount(`busy ${tag}`)) === 1, '"ส่งตอนนี้" ส่งทันทีไม่รอเว้นระยะ · ได้รายการเดียว', 'กด "ส่งตอนนี้" แล้วไม่ส่ง/ส่งซ้ำ');
 }
@@ -346,13 +435,24 @@ console.log('\n11) การเชื่อมต่อฐานข้อมู�
   });
   await goOffline();
   await note(`reconnect ${tag}`);
-  await page.locator('#form-note [data-outbox-note]').waitFor({ timeout: 20000 }).catch(() => {});
-  const msg = (await page.locator('#form-note [data-outbox-note]').textContent().catch(() => '')) ?? '';
+  await page
+    .locator('#form-note [data-outbox-note]')
+    .waitFor({ timeout: 20000 })
+    .catch(() => {});
+  const msg =
+    (await page
+      .locator('#form-note [data-outbox-note]')
+      .textContent()
+      .catch(() => '')) ?? '';
   // รอแถบ "รอส่ง 1" ขึ้นก่อน (แถบเริ่มแบบซ่อน — ไม่งั้นรอ "แถบหาย" ผ่านทันทีทั้งที่ยังไม่ได้ส่ง)
   await badge.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   await goOnline();
   await waitDrained();
-  check(msg.includes('เก็บไว้ในเครื่องแล้ว') && (await timelineCount(`reconnect ${tag}`)) === 1, 'เชื่อมต่อหลุด → เปิดใหม่เอง → "เก็บไว้ในเครื่องแล้ว" → ส่งได้', `เก็บไม่ได้/ไม่ส่ง (${msg})`);
+  check(
+    msg.includes('เก็บไว้ในเครื่องแล้ว') && (await timelineCount(`reconnect ${tag}`)) === 1,
+    'เชื่อมต่อหลุด → เปิดใหม่เอง → "เก็บไว้ในเครื่องแล้ว" → ส่งได้',
+    `เก็บไม่ได้/ไม่ส่ง (${msg})`,
+  );
 }
 
 check(pageErrors.length === 0, 'ไม่มี JavaScript error ในหน้า', `JavaScript error: ${pageErrors.join(' | ')}`);

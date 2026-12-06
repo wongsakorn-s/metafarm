@@ -17,18 +17,22 @@ export const MAX_POSTER_BYTES = 600 * 1024;
 const OK_VIDEO = new Set(['avc1', 'avc3']);
 const HEVC = new Set(['hvc1', 'hev1', 'dvh1', 'dvhe']);
 
-export const HEVC_MESSAGE = 'วิดีโอนี้เปิดไม่ได้ในมือถือของลูกค้าหลายเครื่อง (iPhone ถ่ายแบบ HEVC) — ตั้ง iPhone ที่ การตั้งค่า > กล้อง > รูปแบบ > "เข้ากันได้มากที่สุด" แล้วถ่ายใหม่ หรือแปลงไฟล์เป็น MP4 ก่อนอัปโหลด';
+export const HEVC_MESSAGE =
+  'วิดีโอนี้เปิดไม่ได้ในมือถือของลูกค้าหลายเครื่อง (iPhone ถ่ายแบบ HEVC) — ตั้ง iPhone ที่ การตั้งค่า > กล้อง > รูปแบบ > "เข้ากันได้มากที่สุด" แล้วถ่ายใหม่ หรือแปลงไฟล์เป็น MP4 ก่อนอัปโหลด';
 export const NOT_MP4_MESSAGE = 'ไฟล์นี้ไม่ใช่วิดีโอ MP4 หรืออ่านไม่ได้ — เลือกไฟล์ .mp4';
 
-export type VideoCheck =
-  | { ok: true; durationSec: number | null; moov: { offset: number; size: number } }
-  | { ok: false; error: string };
+export type VideoCheck = { ok: true; durationSec: number | null; moov: { offset: number; size: number } } | { ok: false; error: string };
 
 const u32 = (b: Uint8Array, o: number) => ((b[o]! << 24) | (b[o + 1]! << 16) | (b[o + 2]! << 8) | b[o + 3]!) >>> 0;
 const u64 = (b: Uint8Array, o: number) => u32(b, o) * 4294967296 + u32(b, o + 4);
 const fourcc = (b: Uint8Array, o: number) => String.fromCharCode(b[o]!, b[o + 1]!, b[o + 2]!, b[o + 3]!);
 
-interface Box { type: string; start: number; hdr: number; size: number }
+interface Box {
+  type: string;
+  start: number;
+  hdr: number;
+  size: number;
+}
 
 /** กล่องที่อยู่ติดกันในช่วง [from, to) ของไบต์ที่อ่านมา (ไม่เกิน 4096 กล่อง) */
 function* boxesIn(b: Uint8Array, from: number, to: number): Generator<Box> {
@@ -84,7 +88,10 @@ export function readMoov(moov: Uint8Array): { videoCodecs: string[]; hasVideoTra
         const dur = v === 1 ? u64(moov, p + 24) : u32(moov, p + 16);
         out.durationSec = scale > 0 ? dur / scale : null;
       } else if (bx.type === 'hdlr') {
-        if (fourcc(moov, p + 8) === 'vide') { track.video = true; out.hasVideoTrack = true; }
+        if (fourcc(moov, p + 8) === 'vide') {
+          track.video = true;
+          out.hasVideoTrack = true;
+        }
       } else if (bx.type === 'stsd' && track.video) {
         // version/flags (4) + จำนวน entry (4) แล้วเป็นกล่อง sample entry ติดกัน
         for (const e of boxesIn(moov, p + 8, end)) out.videoCodecs.push(e.type);
@@ -109,7 +116,8 @@ export async function checkVideo(size: number, read: Reader): Promise<VideoCheck
   const info = readMoov(moov);
   if (!info.hasVideoTrack || info.videoCodecs.length === 0) return { ok: false, error: 'ไม่พบภาพวิดีโอในไฟล์นี้' };
   if (info.videoCodecs.some((c) => HEVC.has(c))) return { ok: false, error: HEVC_MESSAGE };
-  if (!info.videoCodecs.every((c) => OK_VIDEO.has(c))) return { ok: false, error: `วิดีโอนี้เป็นรูปแบบที่เปิดบนเว็บทั่วไปไม่ได้ ("${info.videoCodecs.join(', ')}") — ใช้ไฟล์ .mp4 ปกติ` };
+  if (!info.videoCodecs.every((c) => OK_VIDEO.has(c)))
+    return { ok: false, error: `วิดีโอนี้เป็นรูปแบบที่เปิดบนเว็บทั่วไปไม่ได้ ("${info.videoCodecs.join(', ')}") — ใช้ไฟล์ .mp4 ปกติ` };
   return { ok: true, durationSec: info.durationSec, moov: at };
 }
 
@@ -117,7 +125,10 @@ export async function checkVideo(size: number, read: Reader): Promise<VideoCheck
 
 /** สตริงพิกัดแบบ ISO 6709 เช่น +13.7563+100.5018+005.000/ (มือถือฝังไว้ในกล่อง ©xyz และ metadata ของ Apple) */
 const ISO6709 = /[+-]\d{2,3}(?:\.\d+)?[+-]\d{3}(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)?\//g;
-const LOCATION_BOXES: [string, number[]][] = [['©xyz', [0xa9, 0x78, 0x79, 0x7a]], ['loci', [0x6c, 0x6f, 0x63, 0x69]]];
+const LOCATION_BOXES: [string, number[]][] = [
+  ['©xyz', [0xa9, 0x78, 0x79, 0x7a]],
+  ['loci', [0x6c, 0x6f, 0x63, 0x69]],
+];
 const FREE = [0x66, 0x72, 0x65, 0x65];
 
 /** ตำแหน่งกล่องพิกัด (ชื่อกล่อง ©xyz/loci ที่ขนาดสมเหตุผล) ใน moov */

@@ -24,10 +24,13 @@ export const LICENSE_URL: Record<LearnPhoto['license'], string> = {
 
 export const learnPhotos = {
   beePagdeni: {
-    id: 'bee-pagdeni', w: 1200, h: 900,
+    id: 'bee-pagdeni',
+    w: 1200,
+    h: 900,
     alt: 'ชันโรงขนเงินสองตัวกำลังเก็บเกสรในดอกบัว',
     caption: 'ชันโรงขนเงิน (Tetragonula pagdeni) เก็บเกสรในดอกบัว — ตัวเล็กกว่าผึ้งทั่วไปมาก',
-    author: 'Peterwchen', license: 'CC BY-SA 4.0',
+    author: 'Peterwchen',
+    license: 'CC BY-SA 4.0',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Nelumbo_nucifera-Tetragonula_pagdeni.jpg',
   },
 } satisfies Record<string, LearnPhoto>;

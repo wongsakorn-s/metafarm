@@ -14,13 +14,32 @@ const password = process.env.ADMIN_PASSWORD ?? creds[1].split(/:\s*/)[1].trim();
 // JPEG ขั้นต่ำที่ระบบรับ (เหมือนชุดทดสอบฝั่งเซิร์ฟเวอร์)
 const txt = (s) => [...s].map((c) => c.charCodeAt(0));
 const seg = (m, p) => [0xff, m, ((p.length + 2) >> 8) & 0xff, (p.length + 2) & 0xff, ...p];
-const JPEG = Buffer.from([0xff, 0xd8, ...seg(0xe1, [...txt('Exif\0\0II'), 1, 2, 3]), ...seg(0xdb, [0, ...Array(64).fill(3)]), 0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x55, 0xff, 0xd9]);
+const JPEG = Buffer.from([
+  0xff,
+  0xd8,
+  ...seg(0xe1, [...txt('Exif\0\0II'), 1, 2, 3]),
+  ...seg(0xdb, [0, ...Array(64).fill(3)]),
+  0xff,
+  0xda,
+  0,
+  8,
+  1,
+  1,
+  0,
+  0,
+  0x3f,
+  0,
+  0x55,
+  0xff,
+  0xd9,
+]);
 
 // เนื้อ multipart สร้างเองเป็น Buffer (ตัวช่วย multipart ของ playwright ล้มบน Node รุ่นนี้)
 function multipartBody(boundary, fields, files) {
   const CRLF = '\r\n';
   const parts = Object.entries(fields).map(([name, value]) =>
-    Buffer.from(`--${boundary}${CRLF}Content-Disposition: form-data; name="${name}"${CRLF}${CRLF}${value}${CRLF}`));
+    Buffer.from(`--${boundary}${CRLF}Content-Disposition: form-data; name="${name}"${CRLF}${CRLF}${value}${CRLF}`),
+  );
   for (const name of files) {
     parts.push(Buffer.from(`--${boundary}${CRLF}Content-Disposition: form-data; name="file"; filename="${name}"${CRLF}Content-Type: image/jpeg${CRLF}${CRLF}`));
     parts.push(JPEG, Buffer.from(CRLF));
@@ -33,7 +52,10 @@ const browser = await chromium.launch({ channel: process.env.BROWSER ?? 'msedge'
 const context = await browser.newContext();
 const page = await context.newPage();
 const results = [];
-const check = (cond, good, bad) => { results.push(cond); console.log(`${cond ? 'PASS' : 'FAIL'} ${cond ? good : bad}`); };
+const check = (cond, good, bad) => {
+  results.push(cond);
+  console.log(`${cond ? 'PASS' : 'FAIL'} ${cond ? good : bad}`);
+};
 
 try {
   await page.goto(BASE + '/admin/login');

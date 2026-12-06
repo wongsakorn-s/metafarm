@@ -52,36 +52,91 @@ const recent = await recentHiveCodes(db, 8);
 <AdminLayout title="บันทึก" active="quick">
   <form method="get" class="card space-y-4" role="search">
     {/* งานที่ทำต่อ (มาจาก "รังต่อไป"): ปุ่มส่งตัวแรกของฟอร์ม = ปุ่ม Enter/ไป บนแป้นพิมพ์ → พิมพ์เลขรังแล้วกดไปได้เลย */}
-    {doingLabel && <button type="submit" name="next" value={doing} class="sr-only" tabindex="-1">{doingLabel}</button>}
-    {doingLabel && <p class="rounded-xl bg-palm-50 p-3 font-medium text-palm-900">งานต่อ: <strong>{doingLabel}</strong> — พิมพ์เลขรังถัดไป แล้วกด "ไป" บนแป้นพิมพ์ หรือปุ่ม{doingLabel}</p>}
+    {doingLabel && (
+      <button type="submit" name="next" value={doing} class="sr-only" tabindex="-1">
+        {doingLabel}
+      </button>
+    )}
+    {doingLabel && (
+      <p class="rounded-xl bg-palm-50 p-3 font-medium text-palm-900">
+        งานต่อ: <strong>{doingLabel}</strong> — พิมพ์เลขรังถัดไป แล้วกด "ไป" บนแป้นพิมพ์ หรือปุ่ม{doingLabel}
+      </p>
+    )}
     <div>
-      <label class="label text-base" for="code">เลขรัง</label>
+      <label class="label text-base" for="code">
+        เลขรัง
+      </label>
       <div class="flex items-stretch">
         {prefixes.length > 1 ? (
           <>
-            <label class="sr-only" for="prefix">ชุดตัวอักษร</label>
+            <label class="sr-only" for="prefix">
+              ชุดตัวอักษร
+            </label>
             <select id="prefix" name="prefix" class="min-w-16 rounded-l-xl border border-r-0 border-line bg-canvas px-3 text-xl font-bold text-ink">
-              {prefixes.map((p) => <option value={p} selected={p === prefix}>{p}</option>)}
+              {prefixes.map((p) => (
+                <option value={p} selected={p === prefix}>
+                  {p}
+                </option>
+              ))}
             </select>
           </>
         ) : (
-          <span class="grid place-items-center rounded-l-xl border border-r-0 border-line bg-canvas px-4 text-xl font-bold text-muted" aria-hidden="true">{prefix}</span>
+          <span class="grid place-items-center rounded-l-xl border border-r-0 border-line bg-canvas px-4 text-xl font-bold text-muted" aria-hidden="true">
+            {prefix}
+          </span>
         )}
-        <input class="field rounded-l-none text-2xl font-bold tracking-wide" id="code" name="code" inputmode="numeric" autocomplete="off" enterkeyhint="go"
-          placeholder="25" value={raw} required autofocus aria-describedby={error ? 'code-err' : 'code-hint'} aria-invalid={error ? 'true' : undefined} />
+        <input
+          class="field rounded-l-none text-2xl font-bold tracking-wide"
+          id="code"
+          name="code"
+          inputmode="numeric"
+          autocomplete="off"
+          enterkeyhint="go"
+          placeholder="25"
+          value={raw}
+          required
+          autofocus
+          aria-describedby={error ? 'code-err' : 'code-hint'}
+          aria-invalid={error ? 'true' : undefined}
+        />
       </div>
-      {error && <p id="code-err" class="error" role="alert">{error}</p>}
+      {error && (
+        <p id="code-err" class="error" role="alert">
+          {error}
+        </p>
+      )}
       {choices.length > 0 && (
         <ul class="mt-2 flex flex-wrap gap-2">
-          {choices.map((c) => <li><a class="inline-flex min-h-11 min-w-16 items-center justify-center rounded-full border border-palm-600 bg-surface px-4 font-semibold text-palm-700" href={(ACTIONS[act] ?? ACTIONS.view).to(c)}>{c}</a></li>)}
+          {choices.map((c) => (
+            <li>
+              <a
+                class="inline-flex min-h-11 min-w-16 items-center justify-center rounded-full border border-palm-600 bg-surface px-4 font-semibold text-palm-700"
+                href={(ACTIONS[act] ?? ACTIONS.view).to(c)}
+              >
+                {c}
+              </a>
+            </li>
+          ))}
         </ul>
       )}
-      <p id="code-hint" class="hint">ดูเลขที่ป้ายบนตัวรัง{prefixes.length > 1 ? ' เลือกตัวอักษรหน้าเลขก่อน' : ''} แล้วเลือกงานด้านล่าง</p>
+      <p id="code-hint" class="hint">
+        ดูเลขที่ป้ายบนตัวรัง{prefixes.length > 1 ? ' เลือกตัวอักษรหน้าเลขก่อน' : ''} แล้วเลือกงานด้านล่าง
+      </p>
     </div>
     <div class="grid grid-cols-2 gap-3">
       {(Object.entries(ACTIONS) as [Action, (typeof ACTIONS)[Action]][]).map(([k, a], i, all) => (
-        <button class:list={['flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-base font-semibold', (doingLabel ? k === doing : i === 0) ? 'bg-palm-600 text-white active:bg-palm-700' : 'border border-line bg-surface text-ink active:bg-canvas', i === all.length - 1 && all.length % 2 === 1 && 'col-span-2']} type="submit" name="do" value={k}>
-          <Icon name={a.icon} class="size-7" />{a.label}
+        <button
+          class:list={[
+            'flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-base font-semibold',
+            (doingLabel ? k === doing : i === 0) ? 'bg-palm-600 text-white active:bg-palm-700' : 'border border-line bg-surface text-ink active:bg-canvas',
+            i === all.length - 1 && all.length % 2 === 1 && 'col-span-2',
+          ]}
+          type="submit"
+          name="do"
+          value={k}
+        >
+          <Icon name={a.icon} class="size-7" />
+          {a.label}
         </button>
       ))}
     </div>
@@ -89,9 +144,20 @@ const recent = await recentHiveCodes(db, 8);
 
   {recent.length > 0 && (
     <section class="mt-5" aria-labelledby="recent-h">
-      <h2 id="recent-h" class="mb-2 text-sm font-semibold text-muted">รังที่เพิ่งบันทึก — แตะเพื่อเปิด</h2>
+      <h2 id="recent-h" class="mb-2 text-sm font-semibold text-muted">
+        รังที่เพิ่งบันทึก — แตะเพื่อเปิด
+      </h2>
       <ul class="flex flex-wrap gap-2">
-        {recent.map((c) => <li><a class="inline-flex min-h-11 min-w-16 items-center justify-center rounded-full border border-line bg-surface px-4 font-semibold active:bg-palm-50" href={`/admin/hives/${c}`}>{c}</a></li>)}
+        {recent.map((c) => (
+          <li>
+            <a
+              class="inline-flex min-h-11 min-w-16 items-center justify-center rounded-full border border-line bg-surface px-4 font-semibold active:bg-palm-50"
+              href={`/admin/hives/${c}`}
+            >
+              {c}
+            </a>
+          </li>
+        ))}
       </ul>
     </section>
   )}
@@ -99,11 +165,23 @@ const recent = await recentHiveCodes(db, 8);
   {/* งานอื่นเป็นปุ่มรองทั้งหมด — ปุ่มหลักของหน้านี้มีปุ่มเดียว (เก็บน้ำหวาน) */}
   <section class="mt-6 grid grid-cols-2 gap-3" aria-label="งานอื่น">
     <h2 class="col-span-2 text-sm font-semibold text-muted">งานอื่น</h2>
-    {canManageFarm(Astro.locals.user)
-      ? <a class="btn-ghost col-span-2" href="/admin/orders/new"><Icon name="receipt" class="size-5" />จดออเดอร์ใหม่</a>
-      : <a class="btn-ghost col-span-2" href="/admin/lots"><Icon name="honey" class="size-5" />ล็อตน้ำผึ้ง (บรรจุขวด / ฉลาก)</a>}
-    <a class="btn-ghost" href="/admin/hives/new"><Icon name="plus" class="inline-block size-[1.15em] align-[-0.2em]" /> เพิ่มรังใหม่</a>
-    <a class="btn-ghost" href="/admin/photos"><Icon name="camera" class="inline-block size-[1.15em] align-[-0.2em]" /> รังรอถ่ายรูป</a>
+    {canManageFarm(Astro.locals.user) ? (
+      <a class="btn-ghost col-span-2" href="/admin/orders/new">
+        <Icon name="receipt" class="size-5" />
+        จดออเดอร์ใหม่
+      </a>
+    ) : (
+      <a class="btn-ghost col-span-2" href="/admin/lots">
+        <Icon name="honey" class="size-5" />
+        ล็อตน้ำผึ้ง (บรรจุขวด / ฉลาก)
+      </a>
+    )}
+    <a class="btn-ghost" href="/admin/hives/new">
+      <Icon name="plus" class="inline-block size-[1.15em] align-[-0.2em]" /> เพิ่มรังใหม่
+    </a>
+    <a class="btn-ghost" href="/admin/photos">
+      <Icon name="camera" class="inline-block size-[1.15em] align-[-0.2em]" /> รังรอถ่ายรูป
+    </a>
   </section>
 </AdminLayout>
 

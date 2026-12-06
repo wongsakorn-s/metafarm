@@ -50,8 +50,11 @@ const pointers = new Map<number, { x: number; y: number }>();
 let initialPinchDistance = 0;
 let initialPinchScale = 1.0;
 let isPanning = false;
-let startX = 0, startY = 0;
-let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+let startX = 0,
+  startY = 0;
+let lastTapTime = 0,
+  lastTapX = 0,
+  lastTapY = 0;
 let isDismissing = false;
 
 function build() {
@@ -123,21 +126,38 @@ function build() {
 
   // คีย์บอร์ด
   dlg.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
-    else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.3); }
-    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 1.3); }
-    else if (e.key === '0') { e.preventDefault(); resetZoom(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      go(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      go(1);
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      zoomBy(1.3);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      zoomBy(1 / 1.3);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetZoom(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
   });
 
   // ล้อหมุนเมาส์สำหรับซูม (Desktop Wheel Zoom)
-  stage.addEventListener('wheel', (e) => {
-    if (items[index]?.videoSrc) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.25 : 0.8;
-    zoomBy(factor, e.clientX, e.clientY);
-  }, { passive: false });
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (items[index]?.videoSrc) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.25 : 0.8;
+      zoomBy(factor, e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
 
   // การจัดการ Gesture ทัชและเมาส์ด้วย Pointer Events
   stage.addEventListener('pointerdown', onPointerDown);
@@ -148,7 +168,11 @@ function build() {
   dlg.addEventListener('close', () => {
     document.documentElement.classList.remove('overflow-hidden');
     img.removeAttribute('src');
-    if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.hidden = true; }
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.hidden = true;
+    }
     resetZoom(false);
   });
 }
@@ -305,7 +329,9 @@ function onPointerUp(e: PointerEvent) {
   // pointer ที่ไม่ได้เริ่มบน stage (เช่นกดปุ่ม ‹ ›) ไม่ใช่การปัด — ถ้าไม่ข้าม จะคิด dx จากจุดเริ่มเก่าแล้วเลื่อนรูปกลับ หักล้างการกดปุ่ม
   if (!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
-  try { stage.releasePointerCapture(e.pointerId); } catch {}
+  try {
+    stage.releasePointerCapture(e.pointerId);
+  } catch {}
 
   if (pointers.size === 1) {
     const remaining = [...pointers.values()][0];
@@ -372,11 +398,11 @@ function renderMiniThumbs() {
     btn.setAttribute('aria-label', `ดูรูปที่ ${i + 1}`);
     const active = i === index;
     btn.className = `size-10 sm:size-11 shrink-0 rounded-lg overflow-hidden transition-all duration-150 focus-visible:outline-2 focus-visible:outline-white ${
-      active
-        ? 'ring-2 ring-white ring-offset-2 ring-offset-black scale-105 opacity-100'
-        : 'opacity-50 hover:opacity-90'
+      active ? 'ring-2 ring-white ring-offset-2 ring-offset-black scale-105 opacity-100' : 'opacity-50 hover:opacity-90'
     }`;
-    const playBadge = it.videoSrc ? '<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40"><svg class="size-3.5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="m7 4 12 8-12 8V4z"/></svg></span>' : '';
+    const playBadge = it.videoSrc
+      ? '<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40"><svg class="size-3.5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="m7 4 12 8-12 8V4z"/></svg></span>'
+      : '';
     btn.innerHTML = `<div class="relative size-full"><img src="${it.thumb || it.src}" alt="" onerror="this.style.display='none'" class="size-full object-cover" />${playBadge}</div>`;
     btn.addEventListener('click', () => {
       show(i);
@@ -470,7 +496,7 @@ function show(i: number) {
     window.dispatchEvent(
       new CustomEvent('lightbox:change', {
         detail: { gallery: currentGallery, index },
-      })
+      }),
     );
   }
 }

@@ -12,15 +12,18 @@ import type { Db } from './db.ts';
  */
 export const auditIfChanged = (db: Db, userId: number, action: string, entity: string, entityId: number, diff?: unknown) =>
   db.insert(auditLogs).select(
-    db.select({
-      id: sql<number>`null`.as('id'),
-      userId: sql<number>`${userId}`.as('user_id'),
-      action: sql<string>`${action}`.as('action'),
-      entity: sql<string>`${entity}`.as('entity'),
-      entityId: sql<number>`${entityId}`.as('entity_id'),
-      diff: sql<string | null>`${diff == null ? null : JSON.stringify(diff)}`.as('diff'),
-      at: sql<string>`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`.as('at'),
-    }).from(sql`(select 1)`).where(sql`changes() > 0`),
+    db
+      .select({
+        id: sql<number>`null`.as('id'),
+        userId: sql<number>`${userId}`.as('user_id'),
+        action: sql<string>`${action}`.as('action'),
+        entity: sql<string>`${entity}`.as('entity'),
+        entityId: sql<number>`${entityId}`.as('entity_id'),
+        diff: sql<string | null>`${diff == null ? null : JSON.stringify(diff)}`.as('diff'),
+        at: sql<string>`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`.as('at'),
+      })
+      .from(sql`(select 1)`)
+      .where(sql`changes() > 0`),
   );
 
 /** ชื่อคนที่บันทึกแถวนี้ล่าสุด หลังเวอร์ชันที่ฟอร์มเห็น (ถ้ารู้) — ใช้ในข้อความแจ้งว่าใครแก้ไปก่อน */
@@ -45,8 +48,7 @@ export const isOnceConflict = (e: unknown) => ONCE_DUP.test(String(e)) || ONCE_D
  * SQLite ไม่มี RAISE นอก trigger จึงใส่ NULL ลง once_keys.key (NOT NULL) ให้คำสั่งล้มเฉพาะเมื่อเงื่อนไขจริง
  * ใช้เมื่อการตัดสินใจอาศัยค่าที่อ่านก่อน batch เช่นสถานะรัง (อ่านแล้ว → อีกเครื่องเปลี่ยน → batch ของเราต้องไม่ทับ)
  */
-export const abortIf = (db: Db, condition: SQL) =>
-  db.insert(onceKeys).select(sql`select null, (strftime('%Y-%m-%dT%H:%M:%fZ','now')) where ${condition}`);
+export const abortIf = (db: Db, condition: SQL) => db.insert(onceKeys).select(sql`select null, (strftime('%Y-%m-%dT%H:%M:%fZ','now')) where ${condition}`);
 const GUARD = /NOT NULL constraint failed: once_keys\.key/i;
 export const isGuardAbort = (e: unknown) => GUARD.test(String(e)) || GUARD.test(String((e as { cause?: unknown })?.cause ?? ''));
 

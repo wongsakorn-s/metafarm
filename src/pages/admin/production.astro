@@ -24,12 +24,18 @@ const today = todayBangkok();
 const thisMonth = today.slice(0, 7);
 const RANGES = { '12': 12, '24': 24, all: 0 } as const;
 type Range = keyof typeof RANGES;
-const range: Range = (Object.keys(RANGES) as Range[]).includes(Astro.url.searchParams.get('range') as Range) ? (Astro.url.searchParams.get('range') as Range) : 'all';
+const range: Range = (Object.keys(RANGES) as Range[]).includes(Astro.url.searchParams.get('range') as Range)
+  ? (Astro.url.searchParams.get('range') as Range)
+  : 'all';
 
 const settings = await getSettings(db);
 const first = (await firstDataDate(db)) ?? `${today.slice(0, 4)}-01-01`;
 const startAll = first.slice(0, 7);
-const back = (k: number) => { const d = new Date(`${thisMonth}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - (k - 1)); return d.toISOString().slice(0, 7); };
+const back = (k: number) => {
+  const d = new Date(`${thisMonth}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - (k - 1));
+  return d.toISOString().slice(0, 7);
+};
 const fromMonth = RANGES[range] ? [back(RANGES[range]), startAll].sort().at(-1)! : startAll;
 const months = monthRange(fromMonth, thisMonth);
 
@@ -62,7 +68,13 @@ const firstExp = expansion.findIndex((e) => e.value > 0);
 const lastExp = expansion.findLastIndex((e) => e.value > 0);
 const cmp = firstExp >= 0 ? compareDryWet(expansion.slice(firstExp, lastExp + 1), weather) : null;
 const firstHoney = honey.findIndex((v) => v > 0);
-const honeyCmp = firstHoney >= 0 ? compareDryWet(months.slice(firstHoney).map((m, i) => ({ month: m, value: honey[firstHoney + i]! })), weather) : null;
+const honeyCmp =
+  firstHoney >= 0
+    ? compareDryWet(
+        months.slice(firstHoney).map((m, i) => ({ month: m, value: honey[firstHoney + i]! })),
+        weather,
+      )
+    : null;
 
 const year = today.slice(0, 4);
 const yearIdx = months.map((m, i) => (m.startsWith(year) ? i : -1)).filter((i) => i >= 0);
@@ -84,62 +96,170 @@ const honeyTabs = [
   <SubTabs label="หมวดน้ำผึ้ง" active="production" tabs={honeyTabs} />
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <nav aria-label="ช่วงเวลา" class="inline-flex rounded-xl border border-line bg-surface p-1">
-      {([['12', '12 เดือน'], ['24', '24 เดือน'], ['all', 'ทั้งหมด']] as const).map(([k, l]) => (
-        <a href={`?range=${k}`} aria-current={range === k ? 'page' : undefined}
-          class:list={['inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium', range === k ? 'bg-palm-600 text-white' : 'text-ink hover:bg-palm-50']}>{l}</a>
+      {(
+        [
+          ['12', '12 เดือน'],
+          ['24', '24 เดือน'],
+          ['all', 'ทั้งหมด'],
+        ] as const
+      ).map(([k, l]) => (
+        <a
+          href={`?range=${k}`}
+          aria-current={range === k ? 'page' : undefined}
+          class:list={[
+            'inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium',
+            range === k ? 'bg-palm-600 text-white' : 'text-ink hover:bg-palm-50',
+          ]}
+        >
+          {l}
+        </a>
       ))}
     </nav>
-    <p class="text-sm text-muted">{monthLabel(months[0]!)} – {monthLabel(months.at(-1)!)} · {canManageFarm(Astro.locals.user) ? <a class="underline" href="/admin/settings#location">ตำแหน่งฟาร์ม · แก้ไข</a> : 'ตำแหน่งฟาร์ม'}</p>
+    <p class="text-sm text-muted">
+      {monthLabel(months[0]!)} – {monthLabel(months.at(-1)!)} ·{' '}
+      {canManageFarm(Astro.locals.user) ? (
+        <a class="underline" href="/admin/settings#location">
+          ตำแหน่งฟาร์ม · แก้ไข
+        </a>
+      ) : (
+        'ตำแหน่งฟาร์ม'
+      )}
+    </p>
   </div>
 
   {status.error && (
-    <p role="status" class="mb-4 rounded-xl bg-honey-50 p-3 text-sm"><Icon name="warning" class="inline-block size-[1.15em] align-[-0.2em] text-honey-700" /> ดึงข้อมูลอากาศไม่สำเร็จ ({status.error}) — แสดงข้อมูลที่มีอยู่ จะลองใหม่อัตโนมัติภายหลัง</p>
+    <p role="status" class="mb-4 rounded-xl bg-honey-50 p-3 text-sm">
+      <Icon name="warning" class="inline-block size-[1.15em] align-[-0.2em] text-honey-700" /> ดึงข้อมูลอากาศไม่สำเร็จ ({status.error}) — แสดงข้อมูลที่มีอยู่
+      จะลองใหม่อัตโนมัติภายหลัง
+    </p>
   )}
   {status.pending > 0 && !status.error && (
-    <p role="status" class="mb-4 rounded-xl bg-palm-50 p-3 text-sm">กำลังทยอยโหลดข้อมูลอากาศย้อนหลัง (เหลืออีก {status.pending} ปี) — <a class="underline" href={`?range=${range}&refresh=1`}>โหลดต่อ</a></p>
+    <p role="status" class="mb-4 rounded-xl bg-palm-50 p-3 text-sm">
+      กำลังทยอยโหลดข้อมูลอากาศย้อนหลัง (เหลืออีก {status.pending} ปี) —{' '}
+      <a class="underline" href={`?range=${range}&refresh=1`}>
+        โหลดต่อ
+      </a>
+    </p>
   )}
 
   <section aria-label="สรุป" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {tiles.map((t) => (
       <div class="card flex items-center gap-3 !p-3">
-        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-palm-50 text-palm-700"><Icon name={t.icon} class="size-5" /></span>
-        <div class="min-w-0"><p class="truncate text-xs text-muted">{t.label}</p><p class="font-semibold"><span data-num class="text-xl">{t.value}</span> <span class="text-xs font-normal text-muted">{t.unit}</span></p></div>
+        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-palm-50 text-palm-700">
+          <Icon name={t.icon} class="size-5" />
+        </span>
+        <div class="min-w-0">
+          <p class="truncate text-xs text-muted">{t.label}</p>
+          <p class="font-semibold">
+            <span data-num class="text-xl">
+              {t.value}
+            </span>{' '}
+            <span class="text-xs font-normal text-muted">{t.unit}</span>
+          </p>
+        </div>
       </div>
     ))}
   </section>
 
   {cmp && (
     <section class="mb-5 rounded-2xl border border-line bg-surface p-4 text-sm" aria-labelledby="obs-h">
-      <h2 id="obs-h" class="flex items-center gap-2 text-base font-semibold"><Icon name="info" class="size-5 text-palm-700" />ข้อสังเกต</h2>
-      <p class="mt-1 text-muted">เดือนแล้ง (ฝน &lt; {DRY_MONTH_MM} มม.) ขยายรังเฉลี่ย <strong class="text-ink" data-num>{fmt(cmp.dryAvg, 1)}</strong> ครั้ง/เดือน (ปกติ <strong class="text-ink" data-num>{fmt(cmp.wetAvg, 1)}</strong>){honeyCmp && <> · น้ำผึ้งเฉลี่ย <strong class="text-ink" data-num>{fmt(honeyCmp.dryAvg)}</strong> มล. (ปกติ <strong class="text-ink" data-num>{fmt(honeyCmp.wetAvg)}</strong>)</>}</p>
+      <h2 id="obs-h" class="flex items-center gap-2 text-base font-semibold">
+        <Icon name="info" class="size-5 text-palm-700" />
+        ข้อสังเกต
+      </h2>
+      <p class="mt-1 text-muted">
+        เดือนแล้ง (ฝน &lt; {DRY_MONTH_MM} มม.) ขยายรังเฉลี่ย{' '}
+        <strong class="text-ink" data-num>
+          {fmt(cmp.dryAvg, 1)}
+        </strong>{' '}
+        ครั้ง/เดือน (ปกติ{' '}
+        <strong class="text-ink" data-num>
+          {fmt(cmp.wetAvg, 1)}
+        </strong>
+        )
+        {honeyCmp && (
+          <>
+            {' '}
+            · น้ำผึ้งเฉลี่ย{' '}
+            <strong class="text-ink" data-num>
+              {fmt(honeyCmp.dryAvg)}
+            </strong>{' '}
+            มล. (ปกติ{' '}
+            <strong class="text-ink" data-num>
+              {fmt(honeyCmp.wetAvg)}
+            </strong>
+            )
+          </>
+        )}
+      </p>
     </section>
   )}
 
   <div class="card space-y-6" id="charts">
     <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-      <span class="inline-flex items-center gap-1.5"><span class="inline-block h-3 w-4 rounded-sm bg-honey-100"></span>แถบเหลือง = เดือนแล้ง (ฝนรวม &lt; {DRY_MONTH_MM} มม.)</span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block h-3 w-4 rounded-sm bg-honey-100"></span>แถบเหลือง = เดือนแล้ง (ฝนรวม &lt; {DRY_MONTH_MM} มม.)
+      </span>
       <span>ชี้หรือแตะที่เดือน เพื่อดูค่าของเดือนนั้นในทุกกราฟ</span>
     </p>
-    <MonthChart title="น้ำผึ้งที่เก็บได้" unit="มล./เดือน" months={months} shade={dry} series={[{ label: 'น้ำผึ้ง', color: C.honey, values: honey }]}
-      empty="ยังไม่มีบันทึกการเก็บน้ำหวาน" />
-    <MonthChart title="การขยายรัง" unit="ครั้ง/เดือน" months={months} shade={dry}
-      series={[{ label: 'แยกไข่อ่อน/ตัวงาน', color: C.split, values: splits }, { label: 'เก็บไข่นางพญา', color: C.queen, values: queens }]} />
-    <MonthChart title="ฝนรวม" unit="มม./เดือน" months={months} shade={dry} series={[{ label: 'ฝน', color: C.rain, values: rain }]}
-      empty="ยังไม่มีข้อมูลฝน — ระบบกำลังดึงข้อมูลจาก NASA POWER" />
-    <MonthChart title="อุณหภูมิสูงสุดเฉลี่ย" unit="°C" kind="line" digits={1} months={months} shade={dry} series={[{ label: 'อุณหภูมิสูงสุด', color: C.temp, values: tmax }]}
-      empty="ยังไม่มีข้อมูลอุณหภูมิ" />
+    <MonthChart
+      title="น้ำผึ้งที่เก็บได้"
+      unit="มล./เดือน"
+      months={months}
+      shade={dry}
+      series={[{ label: 'น้ำผึ้ง', color: C.honey, values: honey }]}
+      empty="ยังไม่มีบันทึกการเก็บน้ำหวาน"
+    />
+    <MonthChart
+      title="การขยายรัง"
+      unit="ครั้ง/เดือน"
+      months={months}
+      shade={dry}
+      series={[
+        { label: 'แยกไข่อ่อน/ตัวงาน', color: C.split, values: splits },
+        { label: 'เก็บไข่นางพญา', color: C.queen, values: queens },
+      ]}
+    />
+    <MonthChart
+      title="ฝนรวม"
+      unit="มม./เดือน"
+      months={months}
+      shade={dry}
+      series={[{ label: 'ฝน', color: C.rain, values: rain }]}
+      empty="ยังไม่มีข้อมูลฝน — ระบบกำลังดึงข้อมูลจาก NASA POWER"
+    />
+    <MonthChart
+      title="อุณหภูมิสูงสุดเฉลี่ย"
+      unit="°C"
+      kind="line"
+      digits={1}
+      months={months}
+      shade={dry}
+      series={[{ label: 'อุณหภูมิสูงสุด', color: C.temp, values: tmax }]}
+      empty="ยังไม่มีข้อมูลอุณหภูมิ"
+    />
   </div>
 
   <div class="mt-5 grid gap-5 lg:grid-cols-2">
     <section class="card" aria-labelledby="top-h">
-      <h2 id="top-h" class="mb-2 font-semibold">รังที่ให้น้ำผึ้งมากที่สุด <span class="text-sm font-normal text-muted">(ช่วงที่เลือก)</span></h2>
-      {top.length === 0 ? <p class="text-sm text-muted">ยังไม่มีบันทึกการเก็บน้ำหวาน</p> : (
+      <h2 id="top-h" class="mb-2 font-semibold">
+        รังที่ให้น้ำผึ้งมากที่สุด <span class="text-sm font-normal text-muted">(ช่วงที่เลือก)</span>
+      </h2>
+      {top.length === 0 ? (
+        <p class="text-sm text-muted">ยังไม่มีบันทึกการเก็บน้ำหวาน</p>
+      ) : (
         <ol class="divide-y divide-line">
           {top.map((t, i) => (
             <li class="flex items-center gap-3">
-              <span data-num class="w-5 text-right text-sm text-muted">{i + 1}</span>
-              <a class="inline-flex min-h-11 min-w-11 items-center font-semibold text-palm-700 hover:underline" href={`/admin/hives/${t.code}`}>{t.code}</a>
-              <span data-num class="ml-auto">{fmt(t.ml)} มล.</span>
+              <span data-num class="w-5 text-right text-sm text-muted">
+                {i + 1}
+              </span>
+              <a class="inline-flex min-h-11 min-w-11 items-center font-semibold text-palm-700 hover:underline" href={`/admin/hives/${t.code}`}>
+                {t.code}
+              </a>
+              <span data-num class="ml-auto">
+                {fmt(t.ml)} มล.
+              </span>
               <span class="w-16 text-right text-sm text-muted">{t.harvests} ครั้ง</span>
             </li>
           ))}
@@ -147,17 +267,38 @@ const honeyTabs = [
       )}
     </section>
     <details class="card self-start" aria-labelledby="tbl-h">
-      <summary class="disclosure min-h-11 font-semibold" id="tbl-h">ตารางข้อมูลรายเดือน</summary>
+      <summary class="disclosure min-h-11 font-semibold" id="tbl-h">
+        ตารางข้อมูลรายเดือน
+      </summary>
       <div class="mt-2 max-h-96 overflow-auto">
         <table class="w-full text-right text-sm">
-          <thead class="sticky top-0 bg-surface text-xs text-muted"><tr><th scope="col" class="py-1 text-left">เดือน</th><th scope="col">น้ำผึ้ง (มล.)</th><th scope="col">ขยายรัง</th><th scope="col">ฝน (มม.)</th><th scope="col">สูงสุด (°C)</th></tr></thead>
+          <thead class="sticky top-0 bg-surface text-xs text-muted">
+            <tr>
+              <th scope="col" class="py-1 text-left">
+                เดือน
+              </th>
+              <th scope="col">น้ำผึ้ง (มล.)</th>
+              <th scope="col">ขยายรัง</th>
+              <th scope="col">ฝน (มม.)</th>
+              <th scope="col">สูงสุด (°C)</th>
+            </tr>
+          </thead>
           <tbody class="divide-y divide-line" data-num>
-            {months.map((_, i) => i).reverse().map((i) => (
-              <tr class:list={[dry[i] && 'bg-honey-50']}>
-                <th scope="row" class="py-1 text-left font-normal">{monthLabel(months[i]!)}{dry[i] && <span class="sr-only"> (เดือนแล้ง)</span>}</th>
-                <td>{fmt(honey[i])}</td><td>{fmt(splits[i]! + queens[i]!)}</td><td>{fmt(rain[i])}</td><td>{fmt(tmax[i], 1)}</td>
-              </tr>
-            ))}
+            {months
+              .map((_, i) => i)
+              .reverse()
+              .map((i) => (
+                <tr class:list={[dry[i] && 'bg-honey-50']}>
+                  <th scope="row" class="py-1 text-left font-normal">
+                    {monthLabel(months[i]!)}
+                    {dry[i] && <span class="sr-only"> (เดือนแล้ง)</span>}
+                  </th>
+                  <td>{fmt(honey[i])}</td>
+                  <td>{fmt(splits[i]! + queens[i]!)}</td>
+                  <td>{fmt(rain[i])}</td>
+                  <td>{fmt(tmax[i], 1)}</td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
@@ -165,11 +306,20 @@ const honeyTabs = [
   </div>
 
   <section class="card mt-6" aria-labelledby="surv-h">
-    <h2 id="surv-h" class="mb-1 text-lg font-semibold">อัตรารอดตามที่มา</h2>
+    <h2 id="surv-h" class="mb-1 text-lg font-semibold">
+      อัตรารอดตามที่มา
+    </h2>
     <p class="hint mb-3">นับเฉพาะรังที่ล่มเทียบกับทั้งหมด (ไม่รวมรังที่ขายแล้ว)</p>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="text-muted"><tr><th class="py-1 pr-2 font-medium">ที่มา</th><th class="px-2 font-medium">รัง</th><th class="px-2 font-medium">ล่ม</th><th class="pl-2 font-medium">รอด</th></tr></thead>
+        <thead class="text-muted">
+          <tr>
+            <th class="py-1 pr-2 font-medium">ที่มา</th>
+            <th class="px-2 font-medium">รัง</th>
+            <th class="px-2 font-medium">ล่ม</th>
+            <th class="pl-2 font-medium">รอด</th>
+          </tr>
+        </thead>
         <tbody>
           {originOrder.map((o) => {
             const r = d.byOrigin.find((x) => x.origin === o);
@@ -188,7 +338,9 @@ const honeyTabs = [
     </div>
   </section>
 
-  <p class="mt-5 text-xs text-muted">{POWER_ATTRIBUTION} · ข้อมูลถึง {status.latest ? formatThaiDate(status.latest) : '–'} (ช้ากว่าวันจริงไม่กี่วัน)</p>
+  <p class="mt-5 text-xs text-muted">
+    {POWER_ATTRIBUTION} · ข้อมูลถึง {status.latest ? formatThaiDate(status.latest) : '–'} (ช้ากว่าวันจริงไม่กี่วัน)
+  </p>
 </AdminLayout>
 
 <script>
@@ -199,7 +351,7 @@ const honeyTabs = [
       const cells = fig.querySelectorAll<HTMLElement>('.chart-cell');
       cells.forEach((c, i) => c.classList.toggle('is-active', i === idx));
       const tip = fig.querySelector<HTMLElement>('.chart-tip');
-      if (tip) tip.textContent = idx != null && cells[idx] ? cells[idx]!.dataset.tip ?? '' : '';
+      if (tip) tip.textContent = idx != null && cells[idx] ? (cells[idx]!.dataset.tip ?? '') : '';
     }
   };
   for (const fig of charts) {
@@ -213,6 +365,10 @@ const honeyTabs = [
 
 <style>
   /* เดือนที่กำลังดู: เส้นแนวตั้งในทุกกราฟ */
-  :global(.chart-cell.is-active .chart-hover) { display: block; }
-  :global(.chart-cell) { outline: none; }
+  :global(.chart-cell.is-active .chart-hover) {
+    display: block;
+  }
+  :global(.chart-cell) {
+    outline: none;
+  }
 </style>

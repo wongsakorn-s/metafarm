@@ -34,7 +34,10 @@ async function fixture(sizeMl = 100) {
 
 /** เก็บน้ำหวาน (โดยผู้ใช้ by) แล้วรวมเป็นล็อต → รหัสล็อต */
 async function harvest(hiveId: number, ml: number, on: string, by = 1) {
-  const r = await t.d1.prepare(`INSERT INTO hive_events (hive_id, type, occurred_on, honey_ml, created_by) VALUES (?, 'honey_harvest', ?, ?, ?) RETURNING id`).bind(hiveId, on, ml, by).first<{ id: number }>();
+  const r = await t.d1
+    .prepare(`INSERT INTO hive_events (hive_id, type, occurred_on, honey_ml, created_by) VALUES (?, 'honey_harvest', ?, ?, ?) RETURNING id`)
+    .bind(hiveId, on, ml, by)
+    .first<{ id: number }>();
   return r!.id;
 }
 async function lot(hiveId: number, ml: number, on: string) {
@@ -45,14 +48,22 @@ async function lot(hiveId: number, ml: number, on: string) {
 const bottle = (code: string, variantId: number, qty: number, unitCost?: number, user = t.owner) =>
   addBottling(t.db, user, code, { variantId, qty, bottledOn: TODAY, unitCost, idem: idem() });
 
-const stock = async (variantId: number) => (await t.d1.prepare(`SELECT stock_qty s FROM product_variants WHERE id = ?`).bind(variantId).first<{ s: number }>())!.s;
+const stock = async (variantId: number) =>
+  (await t.d1.prepare(`SELECT stock_qty s FROM product_variants WHERE id = ?`).bind(variantId).first<{ s: number }>())!.s;
 const sold = async (code: string) => (await listLots(t.db)).find((l) => l.code === code)!.sold;
 const remaining = async (code: string) => (await getLot(t.db, code))!.remaining;
 
 async function sellPaid(variantId: number, qty: number) {
   const r = await createOrder(t.db, t.owner, {
-    customerMode: 'existing', customerId: 1, channel: 'facebook', orderedOn: TODAY, shipMethod: 'pickup', shipFee: 0,
-    paidNow: false, idem: idem(), items: [{ kind: 'variant', id: variantId, qty, unitPrice: 300 }],
+    customerMode: 'existing',
+    customerId: 1,
+    channel: 'facebook',
+    orderedOn: TODAY,
+    shipMethod: 'pickup',
+    shipFee: 0,
+    paidNow: false,
+    idem: idem(),
+    items: [{ kind: 'variant', id: variantId, qty, unitPrice: 300 }],
   } as never);
   if (!r.ok) throw new Error(r.error);
   return r.code;
@@ -92,7 +103,10 @@ describe('ขายขวด: แบ่งตามล็อต เก่าก�
     const code = await sellPaid(f.variantId, 5);
     expect((await payOrder(t.db, t.owner, code, paid)).ok).toBe(true);
 
-    expect((await getOrder(t.db, code))!.items[0]!.lots).toEqual([{ code: oldLot, qty: 2 }, { code: newLot, qty: 3 }]);
+    expect((await getOrder(t.db, code))!.items[0]!.lots).toEqual([
+      { code: oldLot, qty: 2 },
+      { code: newLot, qty: 3 },
+    ]);
     expect([await sold(oldLot), await sold(newLot)]).toEqual([2, 3]);
     const line = (await saleLines(t.db, 2026)).find((l) => l.orderCode === code)!;
     expect(line.unitCost).toBe(16); // (2×10 + 3×20) / 5
@@ -190,10 +204,18 @@ describe('ลบรายการที่บันทึกผิด', () => {
     await deleteLot(t.db, t.owner, code);
     expect((await deleteEvent(t.db, t.owner, hive, ev)).ok).toBe(true);
     expect(await t.d1.prepare(`SELECT 1 FROM hive_events WHERE id = ?`).bind(ev).first()).toBeNull();
-    const audit = await t.d1.prepare(`SELECT diff FROM audit_logs WHERE action = 'event.delete' AND entity_id = ? ORDER BY id DESC`).bind(f.hiveId).first<{ diff: string }>();
+    const audit = await t.d1
+      .prepare(`SELECT diff FROM audit_logs WHERE action = 'event.delete' AND entity_id = ? ORDER BY id DESC`)
+      .bind(f.hiveId)
+      .first<{ diff: string }>();
     expect(JSON.parse(audit!.diff)).toMatchObject({ type: 'honey_harvest', honeyMl: 2500 });
 
-    const st = await t.d1.prepare(`INSERT INTO hive_events (hive_id, type, occurred_on, from_status, to_status, created_by) VALUES (?, 'status_change', ?, 'active', 'collapsed', 1) RETURNING id`).bind(f.hiveId, TODAY).first<{ id: number }>();
+    const st = await t.d1
+      .prepare(
+        `INSERT INTO hive_events (hive_id, type, occurred_on, from_status, to_status, created_by) VALUES (?, 'status_change', ?, 'active', 'collapsed', 1) RETURNING id`,
+      )
+      .bind(f.hiveId, TODAY)
+      .first<{ id: number }>();
     expect((await deleteEvent(t.db, t.owner, hive, st!.id)).ok).toBe(false);
   });
 
@@ -215,8 +237,12 @@ describe('migration 0014: ข้อมูลเดิม', () => {
         old.d1.prepare(`INSERT INTO products (id, slug, name, category) VALUES (1, 'honey', 'น้ำผึ้ง', 'honey')`),
         old.d1.prepare(`INSERT INTO product_variants (id, product_id, label, size_ml, price_thb) VALUES (1, 1, 'เล็ก', 100, 300)`),
         old.d1.prepare(`INSERT INTO honey_lots (id, code, harvested_from, harvested_to, total_ml) VALUES (1, 'H2569-09-1', '2026-09-01', '2026-09-01', 1000)`),
-        old.d1.prepare(`INSERT INTO orders (id, code, ordered_on, status, paid_on, stock_applied) VALUES (1, 'S2569-001', '2026-10-01', 'paid', '2026-10-01', 1), (2, 'S2569-002', '2026-10-01', 'cancelled', NULL, 0)`),
-        old.d1.prepare(`INSERT INTO order_items (id, order_id, kind, variant_id, label, qty, unit_price, stock_taken, lot_id) VALUES (1, 1, 'variant', 1, 'น้ำผึ้ง', 4, 300, 4, 1), (2, 2, 'variant', 1, 'น้ำผึ้ง', 2, 300, 0, 1)`),
+        old.d1.prepare(
+          `INSERT INTO orders (id, code, ordered_on, status, paid_on, stock_applied) VALUES (1, 'S2569-001', '2026-10-01', 'paid', '2026-10-01', 1), (2, 'S2569-002', '2026-10-01', 'cancelled', NULL, 0)`,
+        ),
+        old.d1.prepare(
+          `INSERT INTO order_items (id, order_id, kind, variant_id, label, qty, unit_price, stock_taken, lot_id) VALUES (1, 1, 'variant', 1, 'น้ำผึ้ง', 4, 300, 4, 1), (2, 2, 'variant', 1, 'น้ำผึ้ง', 2, 300, 0, 1)`,
+        ),
       ]);
       await old.migrate();
       const rows = await old.d1.prepare(`SELECT order_item_id, lot_id, qty FROM order_item_lots`).all();

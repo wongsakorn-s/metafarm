@@ -13,7 +13,8 @@ import { auditIfChanged } from './versioned.ts';
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const touch = { updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` };
 const run = (db: Db, stmts: BatchItem<'sqlite'>[]) => db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-const audit = (db: Db, user: SessionUser, action: string, diff?: unknown) => db.insert(auditLogs).values({ userId: user.id, action, entity: 'honey_lot', entityId: null, diff: diff ?? null });
+const audit = (db: Db, user: SessionUser, action: string, diff?: unknown) =>
+  db.insert(auditLogs).values({ userId: user.id, action, entity: 'honey_lot', entityId: null, diff: diff ?? null });
 
 /** การเก็บน้ำหวานที่ยังไม่อยู่ในล็อตไหน (ใหม่ก่อน) */
 export async function unassignedHarvests(db: Db) {
@@ -21,7 +22,13 @@ export async function unassignedHarvests(db: Db) {
     .select({ id: hiveEvents.id, occurredOn: hiveEvents.occurredOn, ml: hiveEvents.honeyMl, code: hives.code })
     .from(hiveEvents)
     .innerJoin(hives, eq(hives.id, hiveEvents.hiveId))
-    .where(and(eq(hiveEvents.type, 'honey_harvest'), sql`coalesce(${hiveEvents.honeyMl}, 0) > 0`, sql`not exists (select 1 from lot_sources s where s.event_id = hive_events.id)`))
+    .where(
+      and(
+        eq(hiveEvents.type, 'honey_harvest'),
+        sql`coalesce(${hiveEvents.honeyMl}, 0) > 0`,
+        sql`not exists (select 1 from lot_sources s where s.event_id = hive_events.id)`,
+      ),
+    )
     .orderBy(desc(hiveEvents.occurredOn), desc(hiveEvents.id));
 }
 
@@ -46,7 +53,10 @@ const soldSql = (lotId: unknown, variantId: unknown) =>
 export async function listLots(db: Db) {
   return db
     .select({
-      code: honeyLots.code, harvestedFrom: honeyLots.harvestedFrom, harvestedTo: honeyLots.harvestedTo, totalMl: honeyLots.totalMl,
+      code: honeyLots.code,
+      harvestedFrom: honeyLots.harvestedFrom,
+      harvestedTo: honeyLots.harvestedTo,
+      totalMl: honeyLots.totalMl,
       bottledMl: sql<number>`coalesce((select sum(b.qty * coalesce(v.size_ml, 0)) from bottlings b join product_variants v on v.id = b.variant_id where b.lot_id = honey_lots.id), 0)`,
       bottles: sql<number>`coalesce((select sum(b.qty) from bottlings b where b.lot_id = honey_lots.id), 0)`,
       sold: sql<number>`coalesce((select sum(a.qty) from order_item_lots a join order_items oi on oi.id = a.order_item_id join orders o on o.id = oi.order_id where a.lot_id = honey_lots.id and o.status in ('paid', 'fulfilled')), 0)`,
@@ -60,30 +70,57 @@ export async function getLot(db: Db, code: string) {
   const lot = await db.query.honeyLots.findFirst({ where: eq(honeyLots.code, code) });
   if (!lot) return null;
   const [sources, bottled] = await Promise.all([
-    db.select({ occurredOn: hiveEvents.occurredOn, ml: hiveEvents.honeyMl, code: hives.code }).from(lotSources)
-      .innerJoin(hiveEvents, eq(hiveEvents.id, lotSources.eventId)).innerJoin(hives, eq(hives.id, hiveEvents.hiveId))
-      .where(eq(lotSources.lotId, lot.id)).orderBy(asc(hiveEvents.occurredOn), ...byCode()),
-    db.select({ id: bottlings.id, qty: bottlings.qty, bottledOn: bottlings.bottledOn, unitCost: bottlings.unitCost, variantId: bottlings.variantId, createdBy: bottlings.createdBy, createdAt: bottlings.createdAt, sizeMl: productVariants.sizeMl, label: productVariants.label, product: products.name, sold: soldSql(lot.id, bottlings.variantId) })
-      .from(bottlings).innerJoin(productVariants, eq(productVariants.id, bottlings.variantId)).innerJoin(products, eq(products.id, productVariants.productId))
-      .where(eq(bottlings.lotId, lot.id)).orderBy(asc(bottlings.bottledOn), asc(bottlings.id)),
+    db
+      .select({ occurredOn: hiveEvents.occurredOn, ml: hiveEvents.honeyMl, code: hives.code })
+      .from(lotSources)
+      .innerJoin(hiveEvents, eq(hiveEvents.id, lotSources.eventId))
+      .innerJoin(hives, eq(hives.id, hiveEvents.hiveId))
+      .where(eq(lotSources.lotId, lot.id))
+      .orderBy(asc(hiveEvents.occurredOn), ...byCode()),
+    db
+      .select({
+        id: bottlings.id,
+        qty: bottlings.qty,
+        bottledOn: bottlings.bottledOn,
+        unitCost: bottlings.unitCost,
+        variantId: bottlings.variantId,
+        createdBy: bottlings.createdBy,
+        createdAt: bottlings.createdAt,
+        sizeMl: productVariants.sizeMl,
+        label: productVariants.label,
+        product: products.name,
+        sold: soldSql(lot.id, bottlings.variantId),
+      })
+      .from(bottlings)
+      .innerJoin(productVariants, eq(productVariants.id, bottlings.variantId))
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(bottlings.lotId, lot.id))
+      .orderBy(asc(bottlings.bottledOn), asc(bottlings.id)),
   ]);
   return { lot, sources, bottled, remaining: remainingMl(lot.totalMl, bottled) };
 }
 
 export async function createLot(db: Db, user: SessionUser, d: z.output<typeof newLotSchema>): Promise<Result<{ code: string }>> {
   const createKey = d.idem ? `ui:${user.id}:${d.idem}` : null;
-  const existing = async () => (createKey ? await db.query.honeyLots.findFirst({ where: eq(honeyLots.createKey, createKey), columns: { code: true } }) : undefined);
+  const existing = async () =>
+    createKey ? await db.query.honeyLots.findFirst({ where: eq(honeyLots.createKey, createKey), columns: { code: true } }) : undefined;
   const prev = await existing();
   if (prev) return { ok: true, code: prev.code };
   const ids = [...new Set(d.eventIds)];
   const evs = (await unassignedHarvests(db)).filter((e) => ids.includes(e.id));
   if (evs.length !== ids.length) return { ok: false, error: 'การเก็บน้ำหวานบางรายการอยู่ในล็อตอื่นแล้ว หรือไม่พบ — โหลดหน้าใหม่แล้วเลือกอีกครั้ง' };
   const dates = evs.map((e) => e.occurredOn).sort();
-  const from = dates[0]!, to = dates.at(-1)!;
+  const from = dates[0]!,
+    to = dates.at(-1)!;
   const total = evs.reduce((s, e) => s + (e.ml ?? 0), 0);
   for (let attempt = 0; attempt < 3; attempt++) {
     const prefix = lotPrefix(to);
-    const codes = (await db.select({ code: honeyLots.code }).from(honeyLots).where(like(honeyLots.code, `${prefix}%`))).map((r) => r.code);
+    const codes = (
+      await db
+        .select({ code: honeyLots.code })
+        .from(honeyLots)
+        .where(like(honeyLots.code, `${prefix}%`))
+    ).map((r) => r.code);
     const code = lotCode(to, nextLotSeq(codes, prefix));
     const lotId = sql`(select id from honey_lots where code = ${code})`;
     try {
@@ -131,7 +168,9 @@ export async function addBottling(db: Db, user: SessionUser, code: string, d: z.
         where (select total_ml from honey_lots where id = ${lotId})
             - coalesce((select sum(b.qty * coalesce(pv.size_ml, 0)) from bottlings b join product_variants pv on pv.id = b.variant_id where b.lot_id = ${lotId}), 0)
             >= ${d.qty * size}`),
-      db.update(productVariants).set({ stockQty: sql`${productVariants.stockQty} + ${d.qty}`, ...touch })
+      db
+        .update(productVariants)
+        .set({ stockQty: sql`${productVariants.stockQty} + ${d.qty}`, ...touch })
         .where(and(eq(productVariants.id, v.id), sql`exists (select 1 from bottlings b where b.create_key = ${createKey})`)),
       auditIfChanged(db, user.id, 'lot.bottle', 'honey_lot', lotId, { code, variantId: v.id, qty: d.qty }),
     ]);
@@ -181,13 +220,28 @@ export async function deleteBottling(db: Db, user: SessionUser, code: string, bo
   if (!b) return { ok: true }; // ลบไปแล้ว (กดซ้ำ)
   if (!canDeleteRecord(user, b)) return { ok: false, error: DELETE_DENIED };
   // ค่าตัวเลขเป็นตัวแปรเดี่ยว (ไม่ใช่ ${x.y}) — sql-correlation.test.ts ห้ามรูปแบบนั้นใน subquery
-  const { variantId, qty } = b, lotId = lot.id;
+  const { variantId, qty } = b,
+    lotId = lot.id;
   await run(db, [
-    db.delete(bottlings).where(and(eq(bottlings.id, b.id), sql`
+    db.delete(bottlings).where(
+      and(
+        eq(bottlings.id, b.id),
+        sql`
       (select stock_qty from product_variants where id = ${variantId}) >= ${qty}
-      and (select sum(x.qty) from bottlings x where x.lot_id = ${lotId} and x.variant_id = ${variantId}) - ${qty} >= ${soldSql(lotId, variantId)}`)),
-    db.update(productVariants).set({ stockQty: sql`${productVariants.stockQty} - ${b.qty}`, ...touch }).where(and(eq(productVariants.id, b.variantId), sql`changes() > 0`)),
-    auditIfChanged(db, user.id, 'lot.unbottle', 'honey_lot', lot.id, { code, variantId: b.variantId, qty: b.qty, bottledOn: b.bottledOn, unitCost: b.unitCost }),
+      and (select sum(x.qty) from bottlings x where x.lot_id = ${lotId} and x.variant_id = ${variantId}) - ${qty} >= ${soldSql(lotId, variantId)}`,
+      ),
+    ),
+    db
+      .update(productVariants)
+      .set({ stockQty: sql`${productVariants.stockQty} - ${b.qty}`, ...touch })
+      .where(and(eq(productVariants.id, b.variantId), sql`changes() > 0`)),
+    auditIfChanged(db, user.id, 'lot.unbottle', 'honey_lot', lot.id, {
+      code,
+      variantId: b.variantId,
+      qty: b.qty,
+      bottledOn: b.bottledOn,
+      unitCost: b.unitCost,
+    }),
   ]);
   if (!(await db.query.bottlings.findFirst({ where: eq(bottlings.id, b.id), columns: { id: true } }))) return { ok: true };
   return { ok: false, error: `ลบไม่ได้ — ขวดจากล็อตนี้ขายไปแล้ว หรือสต็อกเหลือไม่ถึง ${b.qty} ขวด (ถ้าขวดแตก/หาย ให้แก้จำนวนสต็อกในหน้าสินค้าแทน)` };
@@ -203,7 +257,12 @@ export async function deleteLot(db: Db, user: SessionUser, code: string): Promis
   await run(db, [
     db.delete(lotSources).where(and(eq(lotSources.lotId, lot.id), unbottled)),
     db.delete(honeyLots).where(and(eq(honeyLots.id, lot.id), unbottled)),
-    auditIfChanged(db, user.id, 'lot.delete', 'honey_lot', lot.id, { code, totalMl: lot.totalMl, harvestedFrom: lot.harvestedFrom, harvestedTo: lot.harvestedTo }),
+    auditIfChanged(db, user.id, 'lot.delete', 'honey_lot', lot.id, {
+      code,
+      totalMl: lot.totalMl,
+      harvestedFrom: lot.harvestedFrom,
+      harvestedTo: lot.harvestedTo,
+    }),
   ]);
   if (!(await db.query.honeyLots.findFirst({ where: eq(honeyLots.id, lot.id), columns: { id: true } }))) return { ok: true };
   return { ok: false, error: 'ล็อตนี้บรรจุขวดแล้ว — ลบการบรรจุทุกรายการก่อน แล้วจึงลบล็อตได้' };

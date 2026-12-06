@@ -1,0 +1,16 @@
+dist
+.astro
+.wrangler
+node_modules
+private
+drizzle
+public
+docs
+content
+design
+design-system
+.claude
+bun.lock
+worker-configuration.d.ts
+*.md
+*.sql

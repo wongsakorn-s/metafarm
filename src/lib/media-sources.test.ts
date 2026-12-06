@@ -37,7 +37,7 @@ describe('MEDIA_KEY_SOURCES ครอบคลุมทุกคอลัมน�
 describe('mediaKeyQueries', () => {
   const qs = mediaKeyQueries();
   it('มีคิวรีของวิดีโอสินค้าและภาพปกวิดีโอแกลเลอรี (สองอย่างที่เคยหายไป)', () => {
-    expect(qs).toContain('SELECT video_key AS k FROM products WHERE video_key IS NOT NULL AND video_key != \'\'');
+    expect(qs).toContain("SELECT video_key AS k FROM products WHERE video_key IS NOT NULL AND video_key != ''");
     expect(qs.some((q) => q.includes('poster_key AS k FROM gallery_photos'))).toBe(true);
   });
   it('ตารางตั้งค่าดึงเฉพาะ home.videoKey และแต่ละคิวรีไม่เกิน 1 ตาราง', () => {

@@ -31,17 +31,32 @@ const external = (ch: Channel) => (ch === 'phone' ? {} : { rel: 'noopener' });
 {actions.length > 0 && (
   <div class:list={['flex flex-col gap-2', className]} data-contact-buttons>
     <div class="flex flex-wrap gap-2">
-      {actions.map((a) => a.primary ? (
-        <a href={a.href} {...external(a.channel)} data-channel={a.channel} data-copy={a.channel === 'messenger' ? a.message : undefined}
-          class:list={[ghost ? 'btn-ghost' : 'btn-primary', 'font-semibold', block ? 'w-full' : 'w-full sm:w-auto']}>
-          <Icon name={icon[a.channel]} class="size-5" />{actionLabel(a.channel, intent)}
-        </a>
-      ) : (
-        <a href={a.href} {...external(a.channel)} data-channel={a.channel} data-copy={a.channel === 'messenger' ? a.message : undefined}
-          class="btn-ghost flex-1 sm:flex-none" aria-label={secondaryName(a.channel, intent)}>
-          <Icon name={icon[a.channel]} class:list={['size-5', iconTone[a.channel]]} />{shortLabel[a.channel]}
-        </a>
-      ))}
+      {actions.map((a) =>
+        a.primary ? (
+          <a
+            href={a.href}
+            {...external(a.channel)}
+            data-channel={a.channel}
+            data-copy={a.channel === 'messenger' ? a.message : undefined}
+            class:list={[ghost ? 'btn-ghost' : 'btn-primary', 'font-semibold', block ? 'w-full' : 'w-full sm:w-auto']}
+          >
+            <Icon name={icon[a.channel]} class="size-5" />
+            {actionLabel(a.channel, intent)}
+          </a>
+        ) : (
+          <a
+            href={a.href}
+            {...external(a.channel)}
+            data-channel={a.channel}
+            data-copy={a.channel === 'messenger' ? a.message : undefined}
+            class="btn-ghost flex-1 sm:flex-none"
+            aria-label={secondaryName(a.channel, intent)}
+          >
+            <Icon name={icon[a.channel]} class:list={['size-5', iconTone[a.channel]]} />
+            {shortLabel[a.channel]}
+          </a>
+        ),
+      )}
     </div>
     {hasPhone && phoneHint && <p class="hint">{phoneHint}</p>}
   </div>

@@ -9,7 +9,9 @@ let t: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
   t = await testDb();
   await t.d1.batch([
-    t.d1.prepare(`INSERT INTO products (id, slug, name, category, published) VALUES (1, 'hive-box', 'รัง MetaFarm (รังเปล่า)', 'hive_box', 1), (2, 'honey', 'น้ำผึ้ง', 'honey', 1), (3, 'hidden', 'ซ่อน', 'honey', 0)`),
+    t.d1.prepare(
+      `INSERT INTO products (id, slug, name, category, published) VALUES (1, 'hive-box', 'รัง MetaFarm (รังเปล่า)', 'hive_box', 1), (2, 'honey', 'น้ำผึ้ง', 'honey', 1), (3, 'hidden', 'ซ่อน', 'honey', 0)`,
+    ),
     t.d1.prepare(`INSERT INTO product_variants (product_id, label, price_thb, price_confirmed) VALUES (1, 'รังเปล่า 1 รัง', 750, 1), (2, 'ขวด', 300, 1)`),
   ]);
 }, 60_000);
@@ -17,9 +19,28 @@ afterAll(() => t?.close());
 
 const txt = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const seg = (marker: number, payload: number[]) => [0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload];
-const jpeg = new Uint8Array([0xff, 0xd8, ...seg(0xe1, [...txt('Exif\0\0II'), 1, 2, 3, ...txt('GPS')]), ...seg(0xdb, [0, ...Array<number>(64).fill(3)]), 0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x55, 0xff, 0xd9]);
+const jpeg = new Uint8Array([
+  0xff,
+  0xd8,
+  ...seg(0xe1, [...txt('Exif\0\0II'), 1, 2, 3, ...txt('GPS')]),
+  ...seg(0xdb, [0, ...Array<number>(64).fill(3)]),
+  0xff,
+  0xda,
+  0,
+  8,
+  1,
+  1,
+  0,
+  0,
+  0x3f,
+  0,
+  0x55,
+  0xff,
+  0xd9,
+]);
 const photo = (n = 'a.jpg') => new File([jpeg], n, { type: 'image/jpeg' });
-const covers = async () => Object.fromEntries((await t.d1.prepare(`SELECT id, image_key k FROM products`).all<{ id: number; k: string | null }>()).results.map((r) => [r.id, r.k]));
+const covers = async () =>
+  Object.fromEntries((await t.d1.prepare(`SELECT id, image_key k FROM products`).all<{ id: number; k: string | null }>()).results.map((r) => [r.id, r.k]));
 
 describe('รูปสินค้า', () => {
   it('เพดาน: รังเปล่า 6 รูป · น้ำผึ้ง 3 รูป · เกินแล้วข้ามพร้อมเหตุผล', async () => {
@@ -28,7 +49,13 @@ describe('รูปสินค้า', () => {
     const r = await uploadProductPhotos(t.db, t.media, t.owner, 2, [photo(), photo(), photo(), photo('d.jpg')]);
     expect(r.added).toBe(3);
     expect(r.skipped).toEqual([{ name: 'd.jpg', reason: expect.stringContaining('ไม่เกิน 3 รูป') }]);
-    const r2 = await uploadProductPhotos(t.db, t.media, t.owner, 1, Array.from({ length: 6 }, () => photo()));
+    const r2 = await uploadProductPhotos(
+      t.db,
+      t.media,
+      t.owner,
+      1,
+      Array.from({ length: 6 }, () => photo()),
+    );
     expect(r2.added).toBe(6);
     expect((await uploadProductPhotos(t.db, t.media, t.owner, 1, [photo()])).added).toBe(0);
   });
@@ -38,7 +65,7 @@ describe('รูปสินค้า', () => {
     const first = all[0]!;
     const stored = new Uint8Array(await (await t.media.get(first.r2Key))!.arrayBuffer());
     expect(Buffer.from(stored).includes('GPS', 0, 'latin1')).toBe(false);
-    expect((await covers())[2]).toBe(first.r2Key); 
+    expect((await covers())[2]).toBe(first.r2Key);
     const pub = (await getPublicProducts(t.db, 'honey'))[0]!;
     expect(pub.photos.map((p) => p.key)).toEqual(all.map((x) => x.r2Key));
     expect(pub.imageKey).toBe(pub.photos[0]!.key);
@@ -87,10 +114,14 @@ describe('migration 0017', () => {
     const old = await testDb({ until: '0017' });
     try {
       await old.d1.batch([
-        old.d1.prepare(`INSERT INTO products (id, slug, name, category, image_key) VALUES (1, 'hive-box', 'รังเปล่า (รังไม้สัก 2 ห้อง)', 'hive_box', 'products/hive-box/a.webp'), (2, 'stingless-honey', 'น้ำผึ้งที่เจ้าของแก้เอง', 'honey', NULL), (3, 'x', 'น้ำผึ้งชันโรงขนเงิน ปี 2569', 'honey', NULL)`),
+        old.d1.prepare(
+          `INSERT INTO products (id, slug, name, category, image_key) VALUES (1, 'hive-box', 'รังเปล่า (รังไม้สัก 2 ห้อง)', 'hive_box', 'products/hive-box/a.webp'), (2, 'stingless-honey', 'น้ำผึ้งที่เจ้าของแก้เอง', 'honey', NULL), (3, 'x', 'น้ำผึ้งชันโรงขนเงิน ปี 2569', 'honey', NULL)`,
+        ),
       ]);
       await old.migrate();
-      expect((await old.d1.prepare(`SELECT product_id, r2_key FROM product_photos`).all()).results).toEqual([{ product_id: 1, r2_key: 'products/hive-box/a.webp' }]);
+      expect((await old.d1.prepare(`SELECT product_id, r2_key FROM product_photos`).all()).results).toEqual([
+        { product_id: 1, r2_key: 'products/hive-box/a.webp' },
+      ]);
       const names = (await old.d1.prepare(`SELECT id, name FROM products ORDER BY id`).all<{ id: number; name: string }>()).results.map((r) => r.name);
       expect(names).toEqual(['รัง MetaFarm (รังเปล่า)', 'น้ำผึ้งที่เจ้าของแก้เอง', 'น้ำผึ้งชันโรงขนเงิน ปี 2569']); // slug อื่นไม่แตะ
     } finally {

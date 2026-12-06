@@ -17,7 +17,10 @@ export function niceRange(min: number, max: number, step = 2): { min: number; ma
   if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1, step: 1 };
   let lo = Math.floor(min / step) * step;
   let hi = Math.ceil(max / step) * step;
-  if (lo === hi) { lo -= step; hi += step; }
+  if (lo === hi) {
+    lo -= step;
+    hi += step;
+  }
   return { min: lo, max: hi, step };
 }
 

@@ -102,13 +102,30 @@ for (const h of hives) {
   const notes = [...h.breederTags, ...h.privateNotes].join('\n') || null;
   sql.push(
     `INSERT INTO hives (id, code, species_id, origin, origin_place, acquired_on, acquired_on_precision, queen_born_on, box_type, status, purchase_price, supplier_id, sold_price, notes) VALUES (` +
-      [id(h.code), q(h.code), 1, q(h.origin), q(h.originPlace), q(h.acquiredOn), q(h.acquiredPrecision), q(h.queenBornOn), q(h.boxType), q(h.status), q(h.purchasePrice), q(sid), q(h.soldPrice), q(notes)].join(', ') +
+      [
+        id(h.code),
+        q(h.code),
+        1,
+        q(h.origin),
+        q(h.originPlace),
+        q(h.acquiredOn),
+        q(h.acquiredPrecision),
+        q(h.queenBornOn),
+        q(h.boxType),
+        q(h.status),
+        q(h.purchasePrice),
+        q(sid),
+        q(h.soldPrice),
+        q(notes),
+      ].join(', ') +
       ');',
   );
 }
 for (const h of hives) {
   if (h.queenSourceCode || h.broodSourceCode)
-    sql.push(`UPDATE hives SET queen_source_hive_id = ${q(id(h.queenSourceCode))}, brood_source_hive_id = ${q(id(h.broodSourceCode))} WHERE id = ${id(h.code)};`);
+    sql.push(
+      `UPDATE hives SET queen_source_hive_id = ${q(id(h.queenSourceCode))}, brood_source_hive_id = ${q(id(h.broodSourceCode))} WHERE id = ${id(h.code)};`,
+    );
 }
 for (const h of hives) {
   for (const e of h.events) {
@@ -125,8 +142,7 @@ for (const h of hives) {
 writeFileSync(join(OUT, 'seed.sql'), sql.join('\n') + '\n');
 
 // ---------- รายงาน ----------
-const count = <T,>(xs: T[], f: (x: T) => string) =>
-  xs.reduce<Record<string, number>>((acc, x) => ((acc[f(x)] = (acc[f(x)] ?? 0) + 1), acc), {});
+const count = <T>(xs: T[], f: (x: T) => string) => xs.reduce<Record<string, number>>((acc, x) => ((acc[f(x)] = (acc[f(x)] ?? 0) + 1), acc), {});
 const events = hives.flatMap((h) => h.events);
 const report = [
   `# รายงานการนำเข้า (${new Date().toISOString().slice(0, 10)})`,

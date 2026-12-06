@@ -22,15 +22,32 @@ const box = (type: string, ...payload: number[][]) => {
   return [...be(body.length + 8), ...enc(type), ...body];
 };
 const trak = (entry: string) =>
-  box('trak', box('mdia', box('hdlr', [0, 0, 0, 0], be(0), enc('vide'), Array<number>(12).fill(0)), box('minf', box('stbl', box('stsd', [0, 0, 0, 0], be(1), box(entry, Array<number>(20).fill(0)))))));
+  box(
+    'trak',
+    box(
+      'mdia',
+      box('hdlr', [0, 0, 0, 0], be(0), enc('vide'), Array<number>(12).fill(0)),
+      box('minf', box('stbl', box('stsd', [0, 0, 0, 0], be(1), box(entry, Array<number>(20).fill(0))))),
+    ),
+  );
 const gps = '+13.7563+100.5018+005.000/';
 const mp4 = (entry = 'avc1', withGps = false) =>
   new Uint8Array([
     ...box('ftyp', enc('isom'), be(512), enc('isomiso2avc1mp41')),
     ...box('mdat', Array<number>(5000).fill(7)),
-    ...box('moov', box('mvhd', [0, 0, 0, 0], be(0), be(0), be(1000), be(45_000), Array<number>(80).fill(0)), trak(entry), withGps ? box('udta', box('©xyz', be(gps.length, 2), be(0x15c7, 2), enc(gps))) : []),
+    ...box(
+      'moov',
+      box('mvhd', [0, 0, 0, 0], be(0), be(0), be(1000), be(45_000), Array<number>(80).fill(0)),
+      trak(entry),
+      withGps ? box('udta', box('©xyz', be(gps.length, 2), be(0x15c7, 2), enc(gps))) : [],
+    ),
   ]);
-const put = (bytes: Uint8Array) => new Request('http://localhost/admin/x/video', { method: 'PUT', body: bytes as unknown as BodyInit, headers: { 'content-type': 'video/mp4', 'content-length': String(bytes.length) } });
+const put = (bytes: Uint8Array) =>
+  new Request('http://localhost/admin/x/video', {
+    method: 'PUT',
+    body: bytes as unknown as BodyInit,
+    headers: { 'content-type': 'video/mp4', 'content-length': String(bytes.length) },
+  });
 
 describe('รับวิดีโอ', () => {
   it('MP4 H.264 ไม่มีพิกัด → เก็บใน R2 ที่ videos/<target>/<uuid>.mp4', async () => {
@@ -100,7 +117,8 @@ describe('เสิร์ฟแบบ Range', () => {
     const r = await receiveVideo(t.media, put(mp4()), 'home');
     if (!r.ok) throw new Error('upload');
     const total = r.bytes;
-    const get = (range?: string, method = 'GET') => serveVideo(t.media, r.key, new Request(`http://localhost/video/${r.key}`, { method, headers: range ? { range } : {} }));
+    const get = (range?: string, method = 'GET') =>
+      serveVideo(t.media, r.key, new Request(`http://localhost/video/${r.key}`, { method, headers: range ? { range } : {} }));
     const full = await get();
     expect(full.status).toBe(200);
     expect(full.headers.get('accept-ranges')).toBe('bytes');
@@ -118,7 +136,8 @@ describe('เสิร์ฟแบบ Range', () => {
 
 describe('ภาพปก', () => {
   const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0, 5, 1, 2, 3, 0xff, 0xd9]);
-  const putPoster = (b: Uint8Array) => new Request('http://localhost/x', { method: 'PUT', body: b as unknown as BodyInit, headers: { 'content-length': String(b.length) } });
+  const putPoster = (b: Uint8Array) =>
+    new Request('http://localhost/x', { method: 'PUT', body: b as unknown as BodyInit, headers: { 'content-length': String(b.length) } });
   it('เก็บคู่กับวิดีโอที่ผูกไว้ · เปิดสาธารณะตามวิดีโอ · เปลี่ยนวิดีโอแล้วหายไปด้วย · ไม่ใช่ JPEG/ไม่ใช่ของรังนี้ = ปฏิเสธ', async () => {
     const r = await receiveVideo(t.media, put(mp4()), 'home');
     if (!r.ok) throw new Error('upload');

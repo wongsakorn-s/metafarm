@@ -4,7 +4,9 @@ import { getSettings, saveHero, savePayment, settingsVersion } from './settings.
 import { testDb } from './test-d1.ts';
 
 let t: Awaited<ReturnType<typeof testDb>>;
-beforeAll(async () => { t = await testDb(); }, 60_000);
+beforeAll(async () => {
+  t = await testDb();
+}, 60_000);
 afterAll(() => t?.close());
 
 describe('กันเขียนทับการตั้งค่า', () => {

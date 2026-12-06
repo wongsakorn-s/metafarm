@@ -70,34 +70,65 @@ const quickOn = (set: Record<string, string>) =>
   <HiveTabs active="hives" photoCount={photoCount} incompleteCount={incompleteCount} />
 
   <div class="mb-4 flex items-center justify-between gap-3">
-    <p class="text-sm text-muted" aria-live="polite">พบ {total.toLocaleString('th-TH')} รัง {activeFilters + (filter.q ? 1 : 0) > 0 && <a class="ml-1 inline-flex min-h-11 items-center underline" href="/admin/hives">ล้างตัวกรอง</a>}</p>
-    <a class="btn-primary shrink-0" href="/admin/hives/new"><Icon name="plus" class="inline-block size-[1.15em] align-[-0.2em]" /> เพิ่มรังใหม่</a>
+    <p class="text-sm text-muted" aria-live="polite">
+      พบ {total.toLocaleString('th-TH')} รัง{' '}
+      {activeFilters + (filter.q ? 1 : 0) > 0 && (
+        <a class="ml-1 inline-flex min-h-11 items-center underline" href="/admin/hives">
+          ล้างตัวกรอง
+        </a>
+      )}
+    </p>
+    <a class="btn-primary shrink-0" href="/admin/hives/new">
+      <Icon name="plus" class="inline-block size-[1.15em] align-[-0.2em]" /> เพิ่มรังใหม่
+    </a>
   </div>
 
   {/* มือถือ: เห็นช่องค้นหาก่อน ตัวกรองอื่นพับไว้ (เดิมฟอร์มเต็มจอแรก ต้องเลื่อนก่อนเห็นรังแรก) */}
   <form method="get" class="mb-3 space-y-2" role="search">
     <div class="flex gap-2">
-      <label class="sr-only" for="q">ค้นหารหัสรัง / สถานที่ซื้อ</label>
+      <label class="sr-only" for="q">
+        ค้นหารหัสรัง / สถานที่ซื้อ
+      </label>
       <input class="field flex-1" id="q" name="q" type="search" value={filter.q} placeholder="ค้นหา เช่น A25 หรือ ภูเก็ต" enterkeyhint="search" />
-      <button class="btn-primary shrink-0" type="submit">ค้นหา</button>
+      <button class="btn-primary shrink-0" type="submit">
+        ค้นหา
+      </button>
     </div>
     <nav aria-label="ตัวกรองด่วน" class="scroll-fade -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 pr-8">
       {quick.map((c) => (
-        <a href={quickLink(c.set)} aria-current={quickOn(c.set) ? 'page' : undefined}
-          class:list={['inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium', quickOn(c.set) ? 'border-palm-600 bg-palm-600 text-white' : 'border-line bg-surface hover:bg-canvas']}>{c.label}</a>
+        <a
+          href={quickLink(c.set)}
+          aria-current={quickOn(c.set) ? 'page' : undefined}
+          class:list={[
+            'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium',
+            quickOn(c.set) ? 'border-palm-600 bg-palm-600 text-white' : 'border-line bg-surface hover:bg-canvas',
+          ]}
+        >
+          {c.label}
+        </a>
       ))}
     </nav>
     <details class="group rounded-2xl border border-line bg-surface" open={!!filter.origin}>
-      <summary class="disclosure min-h-11 px-4 font-medium">ตัวกรองเพิ่มเติม (ที่มา){filter.origin ? <span class="badge bg-palm-100 text-palm-900">1</span> : ''}</summary>
+      <summary class="disclosure min-h-11 px-4 font-medium">
+        ตัวกรองเพิ่มเติม (ที่มา){filter.origin ? <span class="badge bg-palm-100 text-palm-900">1</span> : ''}
+      </summary>
       <div class="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end">
         <div class="flex-1">
-          <label class="label" for="origin">ที่มา</label>
+          <label class="label" for="origin">
+            ที่มา
+          </label>
           <select class="field" id="origin" name="origin">
             <option value="">ทั้งหมด</option>
-            {(['purchased', 'queen_bred', 'split', 'natural'] as const).map((o) => <option value={o} selected={filter.origin === o}>{originLabel[o]}</option>)}
+            {(['purchased', 'queen_bred', 'split', 'natural'] as const).map((o) => (
+              <option value={o} selected={filter.origin === o}>
+                {originLabel[o]}
+              </option>
+            ))}
           </select>
         </div>
-        <button class="btn-primary" type="submit">ใช้ตัวกรอง</button>
+        <button class="btn-primary" type="submit">
+          ใช้ตัวกรอง
+        </button>
       </div>
     </details>
   </form>
@@ -111,15 +142,28 @@ const quickOn = (set: Record<string, string>) =>
         {rows.map((h) => (
           <li>
             <a href={`/admin/hives/${h.code}`} class="card-link flex gap-3">
-              <img src={h.photoKey ? thumbUrl(`/media/${h.photoKey}`) : placeholder.hive} alt="" width="72" height="72" loading="lazy" class="size-[72px] shrink-0 rounded-xl bg-palm-50 object-cover" />
+              <img
+                src={h.photoKey ? thumbUrl(`/media/${h.photoKey}`) : placeholder.hive}
+                alt=""
+                width="72"
+                height="72"
+                loading="lazy"
+                class="size-[72px] shrink-0 rounded-xl bg-palm-50 object-cover"
+              />
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
                   <span class="text-lg font-bold">{h.code}</span>
                   <span class:list={['badge', statusClass[h.status]]}>{statusLabel[h.status]}</span>
                   {h.forSale && <span class="badge bg-honey-400 text-ink">{owner ? `ขาย ${baht(h.salePrice)}` : 'ตั้งขาย'}</span>}
                 </div>
-                <p class="truncate text-sm text-muted">{originLabel[h.origin]}{h.originPlace ? ` · ${h.originPlace}` : ''}</p>
-                <p class="text-sm text-muted">ได้มา <Val v={formatThaiDate(h.acquiredOn, h.acquiredOnPrecision ?? 'day')} />{h.lastEventOn ? ` · ล่าสุด ${formatThaiDate(h.lastEventOn)}` : ''}</p>
+                <p class="truncate text-sm text-muted">
+                  {originLabel[h.origin]}
+                  {h.originPlace ? ` · ${h.originPlace}` : ''}
+                </p>
+                <p class="text-sm text-muted">
+                  ได้มา <Val v={formatThaiDate(h.acquiredOn, h.acquiredOnPrecision ?? 'day')} />
+                  {h.lastEventOn ? ` · ล่าสุด ${formatThaiDate(h.lastEventOn)}` : ''}
+                </p>
               </div>
             </a>
           </li>
@@ -129,38 +173,74 @@ const quickOn = (set: Record<string, string>) =>
       {/* คอม: ตาราง — เห็นทีละมาก เรียงลำดับได้ แถวกดได้ทั้งแถว */}
       <div class="hidden overflow-hidden rounded-2xl border border-line bg-surface shadow-card lg:block">
         <table class="w-full text-left text-sm">
-          <caption class="sr-only">รายการรัง {total} รัง เรียงตาม{({ new: 'รังใหม่ก่อน', old: 'รหัสน้อยก่อน', recent: 'บันทึกล่าสุด', acquired: 'วันที่ได้มา' })[filter.sort]}</caption>
+          <caption class="sr-only">
+            รายการรัง {total} รัง เรียงตาม{{ new: 'รังใหม่ก่อน', old: 'รหัสน้อยก่อน', recent: 'บันทึกล่าสุด', acquired: 'วันที่ได้มา' }[filter.sort]}
+          </caption>
           <thead class="border-b border-line bg-canvas text-xs font-semibold text-muted">
             <tr>
-              <th scope="col" class="w-14 px-3 py-2"><span class="sr-only">รูป</span></th>
+              <th scope="col" class="w-14 px-3 py-2">
+                <span class="sr-only">รูป</span>
+              </th>
               {[sortHead('รหัส', filter.sort === 'new' ? 'old' : 'new')].map((hd) => (
                 <th scope="col" class="px-3 py-2" aria-sort={filter.sort === 'new' ? 'descending' : filter.sort === 'old' ? 'ascending' : undefined}>
-                  <a class="inline-flex min-h-9 items-center gap-1 hover:text-palm-700" href={sortLink(hd.sort)}>รหัส {filter.sort === 'new' ? '↓' : filter.sort === 'old' ? '↑' : ''}</a>
+                  <a class="inline-flex min-h-9 items-center gap-1 hover:text-palm-700" href={sortLink(hd.sort)}>
+                    รหัส {filter.sort === 'new' ? '↓' : filter.sort === 'old' ? '↑' : ''}
+                  </a>
                 </th>
               ))}
-              <th scope="col" class="px-3 py-2">สถานะ</th>
-              <th scope="col" class="px-3 py-2">ที่มา</th>
+              <th scope="col" class="px-3 py-2">
+                สถานะ
+              </th>
+              <th scope="col" class="px-3 py-2">
+                ที่มา
+              </th>
               {[sortHead('ได้มา', 'acquired'), sortHead('บันทึกล่าสุด', 'recent')].map((hd) => (
                 <th scope="col" class="px-3 py-2" aria-sort={hd.on ? 'descending' : undefined}>
-                  <a class:list={['inline-flex min-h-9 items-center gap-1 hover:text-palm-700', hd.on && 'text-palm-700']} href={sortLink(hd.sort)}>{hd.label} {hd.on ? '↓' : ''}</a>
+                  <a class:list={['inline-flex min-h-9 items-center gap-1 hover:text-palm-700', hd.on && 'text-palm-700']} href={sortLink(hd.sort)}>
+                    {hd.label} {hd.on ? '↓' : ''}
+                  </a>
                 </th>
               ))}
-              <th scope="col" class="px-3 py-2 text-right">ตั้งขาย</th>
+              <th scope="col" class="px-3 py-2 text-right">
+                ตั้งขาย
+              </th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             {rows.map((h) => (
               <tr class="group relative transition-colors duration-(--duration-fast) hover:bg-palm-50">
-                <td class="px-3 py-2"><img src={h.photoKey ? thumbUrl(`/media/${h.photoKey}`) : placeholder.hive} alt="" width="40" height="40" loading="lazy" class="size-10 rounded-lg bg-palm-50 object-cover" /></td>
+                <td class="px-3 py-2">
+                  <img
+                    src={h.photoKey ? thumbUrl(`/media/${h.photoKey}`) : placeholder.hive}
+                    alt=""
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                    class="size-10 rounded-lg bg-palm-50 object-cover"
+                  />
+                </td>
                 <th scope="row" class="px-3 py-2 text-base font-bold">
                   {/* ลิงก์ยืดเต็มแถว: กดตรงไหนของแถวก็เปิดรังได้ */}
-                  <a class="after:absolute after:inset-0 group-hover:text-palm-700" href={`/admin/hives/${h.code}`}>{h.code}</a>
+                  <a class="after:absolute after:inset-0 group-hover:text-palm-700" href={`/admin/hives/${h.code}`}>
+                    {h.code}
+                  </a>
                 </th>
-                <td class="px-3 py-2"><span class:list={['badge', statusClass[h.status]]}>{statusLabel[h.status]}</span></td>
-                <td class="max-w-56 truncate px-3 py-2 text-muted">{originLabel[h.origin]}{h.originPlace ? ` · ${h.originPlace}` : ''}</td>
-                <td data-num class="whitespace-nowrap px-3 py-2"><Val v={formatThaiDate(h.acquiredOn, h.acquiredOnPrecision ?? 'day')} /></td>
-                <td data-num class="whitespace-nowrap px-3 py-2 text-muted">{h.lastEventOn ? formatThaiDate(h.lastEventOn) : '–'}</td>
-                <td data-num class="whitespace-nowrap px-3 py-2 text-right">{h.forSale ? <span class="badge bg-honey-400 text-ink">{owner ? baht(h.salePrice) : 'ตั้งขาย'}</span> : <span class="text-muted">–</span>}</td>
+                <td class="px-3 py-2">
+                  <span class:list={['badge', statusClass[h.status]]}>{statusLabel[h.status]}</span>
+                </td>
+                <td class="max-w-56 truncate px-3 py-2 text-muted">
+                  {originLabel[h.origin]}
+                  {h.originPlace ? ` · ${h.originPlace}` : ''}
+                </td>
+                <td data-num class="whitespace-nowrap px-3 py-2">
+                  <Val v={formatThaiDate(h.acquiredOn, h.acquiredOnPrecision ?? 'day')} />
+                </td>
+                <td data-num class="whitespace-nowrap px-3 py-2 text-muted">
+                  {h.lastEventOn ? formatThaiDate(h.lastEventOn) : '–'}
+                </td>
+                <td data-num class="whitespace-nowrap px-3 py-2 text-right">
+                  {h.forSale ? <span class="badge bg-honey-400 text-ink">{owner ? baht(h.salePrice) : 'ตั้งขาย'}</span> : <span class="text-muted">–</span>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -171,9 +251,23 @@ const quickOn = (set: Record<string, string>) =>
 
   {pages > 1 && (
     <nav class="mt-6 flex items-center justify-between" aria-label="เปลี่ยนหน้า">
-      {page > 1 ? <a class="btn-ghost" href={link(page - 1)} rel="prev">← ก่อนหน้า</a> : <span />}
-      <span class="text-sm text-muted">หน้า {page} / {pages}</span>
-      {page < pages ? <a class="btn-ghost" href={link(page + 1)} rel="next">ถัดไป →</a> : <span />}
+      {page > 1 ? (
+        <a class="btn-ghost" href={link(page - 1)} rel="prev">
+          ← ก่อนหน้า
+        </a>
+      ) : (
+        <span />
+      )}
+      <span class="text-sm text-muted">
+        หน้า {page} / {pages}
+      </span>
+      {page < pages ? (
+        <a class="btn-ghost" href={link(page + 1)} rel="next">
+          ถัดไป →
+        </a>
+      ) : (
+        <span />
+      )}
     </nav>
   )}
 </AdminLayout>

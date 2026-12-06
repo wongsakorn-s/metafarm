@@ -4,7 +4,12 @@
 
 export const CONFLICT_ERROR = 'มีคนบันทึกข้อมูลนี้ไปก่อนระหว่างที่คุณแก้อยู่ — ยังไม่ได้บันทึกของคุณ ตรวจค่าล่าสุดด้านล่าง แล้วกดบันทึกอีกครั้ง';
 
-export interface FieldDiff { key: string; label: string; mine: string; latest: string }
+export interface FieldDiff {
+  key: string;
+  label: string;
+  mine: string;
+  latest: string;
+}
 
 const norm = (v: unknown) => (v == null ? '' : String(v).replace(/\r\n/g, '\n').trim());
 
@@ -23,7 +28,8 @@ export function shortStamp(iso: string, now = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const bkk = (x: Date) => new Date(x.getTime() + 7 * 3600e3);
-  const a = bkk(d), b = bkk(now);
+  const a = bkk(d),
+    b = bkk(now);
   const hm = `${String(a.getUTCHours()).padStart(2, '0')}:${String(a.getUTCMinutes()).padStart(2, '0')} น.`;
   if (a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10)) return hm;
   const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

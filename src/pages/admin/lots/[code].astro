@@ -57,46 +57,120 @@ const savedMsgs: Record<string, string> = {
 const savedMsg = saved ? savedMsgs[saved] : undefined;
 const v = (k: string, d = '') => values[k] ?? d;
 // ขวดที่บรรจุแล้ว รวมตามขนาด (สำหรับปุ่มพิมพ์ฉลาก)
-const byVariant = [...bottled.reduce((m, b) => m.set(b.variantId, { label: `${b.product} · ${b.label}`, qty: (m.get(b.variantId)?.qty ?? 0) + b.qty, sold: b.sold }), new Map<number, { label: string; qty: number; sold: number }>())];
+const byVariant = [
+  ...bottled.reduce(
+    (m, b) => m.set(b.variantId, { label: `${b.product} · ${b.label}`, qty: (m.get(b.variantId)?.qty ?? 0) + b.qty, sold: b.sold }),
+    new Map<number, { label: string; qty: number; sold: number }>(),
+  ),
+];
 ---
 
 <AdminLayout back={{ href: '/admin/lots', label: 'น้ำผึ้ง (ล็อต)' }} title={`ล็อต ${lot.code}`} active="lots">
-  {savedMsg && <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900"><Icon name="check" class="inline-block size-[1.15em] align-[-0.2em]" /> {savedMsg}</p>}
-  {errors._ && <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">{errors._}</p>}
+  {savedMsg && (
+    <p role="status" class="mb-4 rounded-xl bg-palm-100 p-3 font-medium text-palm-900">
+      <Icon name="check" class="inline-block size-[1.15em] align-[-0.2em]" /> {savedMsg}
+    </p>
+  )}
+  {errors._ && (
+    <p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 font-medium text-danger">
+      {errors._}
+    </p>
+  )}
 
   <section class="card mb-5 grid grid-cols-3 divide-x divide-line !p-0 text-center" aria-label="สรุปล็อต">
-    <div class="px-2 py-3"><p data-num class="text-xl font-bold">{fmt(lot.totalMl)}</p><p class="text-xs text-muted">มล. ทั้งหมด</p></div>
-    <div class="px-2 py-3"><p data-num class="text-xl font-bold">{fmt(lot.totalMl - remaining)}</p><p class="text-xs text-muted">มล. บรรจุแล้ว</p></div>
-    <div class="px-2 py-3"><p data-num class:list={['text-xl font-bold', remaining > 0 ? 'text-honey-700' : 'text-palm-700']}>{fmt(remaining)}</p><p class="text-xs text-muted">มล. ยังไม่บรรจุ</p></div>
+    <div class="px-2 py-3">
+      <p data-num class="text-xl font-bold">
+        {fmt(lot.totalMl)}
+      </p>
+      <p class="text-xs text-muted">มล. ทั้งหมด</p>
+    </div>
+    <div class="px-2 py-3">
+      <p data-num class="text-xl font-bold">
+        {fmt(lot.totalMl - remaining)}
+      </p>
+      <p class="text-xs text-muted">มล. บรรจุแล้ว</p>
+    </div>
+    <div class="px-2 py-3">
+      <p data-num class:list={['text-xl font-bold', remaining > 0 ? 'text-honey-700' : 'text-palm-700']}>
+        {fmt(remaining)}
+      </p>
+      <p class="text-xs text-muted">มล. ยังไม่บรรจุ</p>
+    </div>
   </section>
 
   <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
     <div class="order-2 space-y-5 lg:order-1">
       <section class="card" aria-labelledby="src-h">
-        <h2 id="src-h" class="mb-1 font-semibold">ที่มา: เก็บ {formatThaiDate(lot.harvestedFrom)}{lot.harvestedFrom !== lot.harvestedTo && ` – ${formatThaiDate(lot.harvestedTo)}`} จาก {hives.length} รัง</h2>
+        <h2 id="src-h" class="mb-1 font-semibold">
+          ที่มา: เก็บ {formatThaiDate(lot.harvestedFrom)}
+          {lot.harvestedFrom !== lot.harvestedTo && ` – ${formatThaiDate(lot.harvestedTo)}`} จาก {hives.length} รัง
+        </h2>
         <ul class="divide-y divide-line text-sm">
           {sources.map((s) => (
-            <li class="flex items-center gap-3"><a class="inline-flex min-h-11 items-center font-semibold text-palm-700 underline" href={`/admin/hives/${s.code}`}>{s.code}</a><span class="text-muted">{formatThaiDate(s.occurredOn)}</span><span data-num class="ml-auto">{fmt(s.ml)} มล.</span></li>
+            <li class="flex items-center gap-3">
+              <a class="inline-flex min-h-11 items-center font-semibold text-palm-700 underline" href={`/admin/hives/${s.code}`}>
+                {s.code}
+              </a>
+              <span class="text-muted">{formatThaiDate(s.occurredOn)}</span>
+              <span data-num class="ml-auto">
+                {fmt(s.ml)} มล.
+              </span>
+            </li>
           ))}
         </ul>
         {lot.note && <p class="mt-2 rounded-xl bg-canvas p-3 text-sm">{lot.note}</p>}
       </section>
 
       <section class="card" aria-labelledby="bt-h">
-        <h2 id="bt-h" class="mb-1 font-semibold">การบรรจุขวด</h2>
-        {bottled.length === 0 ? <p class="text-sm text-muted">ยังไม่ได้บรรจุ</p> : (
+        <h2 id="bt-h" class="mb-1 font-semibold">
+          การบรรจุขวด
+        </h2>
+        {bottled.length === 0 ? (
+          <p class="text-sm text-muted">ยังไม่ได้บรรจุ</p>
+        ) : (
           <table class="w-full text-sm">
-            <thead class="border-b border-line text-xs text-muted"><tr><th scope="col" class="py-1 text-left">วันที่ / ขนาด</th><th scope="col" class="text-right">ขวด</th>{owner && <th scope="col" class="text-right">ต้นทุน/ขวด</th>}<th scope="col"><span class="sr-only">ลบ</span></th></tr></thead>
+            <thead class="border-b border-line text-xs text-muted">
+              <tr>
+                <th scope="col" class="py-1 text-left">
+                  วันที่ / ขนาด
+                </th>
+                <th scope="col" class="text-right">
+                  ขวด
+                </th>
+                {owner && (
+                  <th scope="col" class="text-right">
+                    ต้นทุน/ขวด
+                  </th>
+                )}
+                <th scope="col">
+                  <span class="sr-only">ลบ</span>
+                </th>
+              </tr>
+            </thead>
             <tbody class="divide-y divide-line" data-num>
               {bottled.map((b) => (
                 <tr>
-                  <td class="py-2">{formatThaiDate(b.bottledOn)} · {b.label}{b.sizeMl ? ` ${b.sizeMl} มล.` : ''}</td><td class="text-right">{b.qty}</td>{owner && <td class="text-right">{b.unitCost != null ? baht(b.unitCost) : '–'}</td>}
-                  <td class="text-right">{canDeleteRecord(user, b) && (
-                    <form method="post" data-confirm={`ลบการบรรจุ ${b.label} ${b.qty} ขวด (${formatThaiDate(b.bottledOn)}) และหักสต็อกคืน ใช่ไหม?`}>
-                      <input type="hidden" name="intent" value="delete-bottling" /><input type="hidden" name="bottlingId" value={b.id} />
-                      <button class="inline-flex min-h-11 min-w-11 items-center justify-center pl-2 text-danger underline" type="submit" aria-label={`ลบการบรรจุ ${b.label} ${b.qty} ขวด`}>ลบ</button>
-                    </form>
-                  )}</td>
+                  <td class="py-2">
+                    {formatThaiDate(b.bottledOn)} · {b.label}
+                    {b.sizeMl ? ` ${b.sizeMl} มล.` : ''}
+                  </td>
+                  <td class="text-right">{b.qty}</td>
+                  {owner && <td class="text-right">{b.unitCost != null ? baht(b.unitCost) : '–'}</td>}
+                  <td class="text-right">
+                    {canDeleteRecord(user, b) && (
+                      <form method="post" data-confirm={`ลบการบรรจุ ${b.label} ${b.qty} ขวด (${formatThaiDate(b.bottledOn)}) และหักสต็อกคืน ใช่ไหม?`}>
+                        <input type="hidden" name="intent" value="delete-bottling" />
+                        <input type="hidden" name="bottlingId" value={b.id} />
+                        <button
+                          class="inline-flex min-h-11 min-w-11 items-center justify-center pl-2 text-danger underline"
+                          type="submit"
+                          aria-label={`ลบการบรรจุ ${b.label} ${b.qty} ขวด`}
+                        >
+                          ลบ
+                        </button>
+                      </form>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -106,10 +180,16 @@ const byVariant = [...bottled.reduce((m, b) => m.set(b.variantId, { label: `${b.
 
       {/* ล็อตที่สร้างผิด (เลือกการเก็บผิด/ค่าผิด) → ลบแล้วสร้างใหม่ — ได้เมื่อยังไม่บรรจุขวด */}
       {bottled.length === 0 && canDeleteRecord(user, lot) && (
-        <form method="post" class="card flex flex-wrap items-center justify-between gap-3" data-confirm={`ลบล็อต ${lot.code} ใช่ไหม? การเก็บน้ำหวาน ${sources.length} รายการจะกลับไปเป็น "ยังไม่อยู่ในล็อต"`}>
+        <form
+          method="post"
+          class="card flex flex-wrap items-center justify-between gap-3"
+          data-confirm={`ลบล็อต ${lot.code} ใช่ไหม? การเก็บน้ำหวาน ${sources.length} รายการจะกลับไปเป็น "ยังไม่อยู่ในล็อต"`}
+        >
           <input type="hidden" name="intent" value="delete-lot" />
           <p class="text-sm text-muted">สร้างล็อตผิด? ลบได้ตราบที่ยังไม่บรรจุขวด</p>
-          <button class="btn-ghost text-danger" type="submit">ลบล็อตนี้</button>
+          <button class="btn-ghost text-danger" type="submit">
+            ลบล็อตนี้
+          </button>
         </form>
       )}
     </div>
@@ -117,29 +197,77 @@ const byVariant = [...bottled.reduce((m, b) => m.set(b.variantId, { label: `${b.
     <div class="order-1 space-y-5 lg:order-2 lg:sticky lg:top-6">
       <form method="post" class="card space-y-3">
         <input type="hidden" name="idem" value={v('idem') || crypto.randomUUID()} />
-        <h2 class="flex items-center gap-2 font-semibold"><Icon name="honey" class="size-5 text-palm-700" />บรรจุขวด</h2>
-        {variants.length === 0 ? <p class="text-sm text-muted">ยังไม่มีสินค้าหมวดน้ำผึ้งที่ระบุขนาด มล. — เพิ่มได้ที่หน้าสินค้า</p> : (
+        <h2 class="flex items-center gap-2 font-semibold">
+          <Icon name="honey" class="size-5 text-palm-700" />
+          บรรจุขวด
+        </h2>
+        {variants.length === 0 ? (
+          <p class="text-sm text-muted">ยังไม่มีสินค้าหมวดน้ำผึ้งที่ระบุขนาด มล. — เพิ่มได้ที่หน้าสินค้า</p>
+        ) : (
           <>
-            <div><label class="label" for="variantId">ขนาดขวด</label>
-              <select class="field" id="variantId" name="variantId" required><option value="">เลือก…</option>
-                {variants.map((x) => <option value={x.id} selected={v('variantId') === String(x.id)}>{x.label} · {x.sizeMl} มล. (บรรจุได้อีก {maxBottles(remaining, x.sizeMl!)} ขวด)</option>)}
-              </select>{errors.variantId && <p class="error">{errors.variantId}</p>}</div>
-            <div class="grid grid-cols-2 gap-3">
-              <div><label class="label" for="qty">จำนวนขวด</label><input class="field" id="qty" name="qty" type="number" inputmode="numeric" min="1" required value={v('qty')} />{errors.qty && <p class="error">{errors.qty}</p>}</div>
-              <div><label class="label" for="bottledOn">วันที่บรรจุ</label><input class="field" id="bottledOn" name="bottledOn" type="date" max={today} required value={v('bottledOn', today)} />{errors.bottledOn && <p class="error">{errors.bottledOn}</p>}</div>
+            <div>
+              <label class="label" for="variantId">
+                ขนาดขวด
+              </label>
+              <select class="field" id="variantId" name="variantId" required>
+                <option value="">เลือก…</option>
+                {variants.map((x) => (
+                  <option value={x.id} selected={v('variantId') === String(x.id)}>
+                    {x.label} · {x.sizeMl} มล. (บรรจุได้อีก {maxBottles(remaining, x.sizeMl!)} ขวด)
+                  </option>
+                ))}
+              </select>
+              {errors.variantId && <p class="error">{errors.variantId}</p>}
             </div>
-            {owner && <div><label class="label" for="unitCost">ต้นทุนต่อขวด (ขวด+ฉลาก, ไม่บังคับ)</label><input class="field" id="unitCost" name="unitCost" type="number" inputmode="numeric" min="0" value={v('unitCost')} placeholder="บาท" />{errors.unitCost && <p class="error">{errors.unitCost}</p>}<p class="hint">ใช้คำนวณกำไรในรายงาน · ลูกค้าไม่เห็น</p></div>}
-            <button class="btn-primary w-full" type="submit" disabled={remaining <= 0}>บันทึกการบรรจุ (เพิ่มสต็อก)</button>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="label" for="qty">
+                  จำนวนขวด
+                </label>
+                <input class="field" id="qty" name="qty" type="number" inputmode="numeric" min="1" required value={v('qty')} />
+                {errors.qty && <p class="error">{errors.qty}</p>}
+              </div>
+              <div>
+                <label class="label" for="bottledOn">
+                  วันที่บรรจุ
+                </label>
+                <input class="field" id="bottledOn" name="bottledOn" type="date" max={today} required value={v('bottledOn', today)} />
+                {errors.bottledOn && <p class="error">{errors.bottledOn}</p>}
+              </div>
+            </div>
+            {owner && (
+              <div>
+                <label class="label" for="unitCost">
+                  ต้นทุนต่อขวด (ขวด+ฉลาก, ไม่บังคับ)
+                </label>
+                <input class="field" id="unitCost" name="unitCost" type="number" inputmode="numeric" min="0" value={v('unitCost')} placeholder="บาท" />
+                {errors.unitCost && <p class="error">{errors.unitCost}</p>}
+                <p class="hint">ใช้คำนวณกำไรในรายงาน · ลูกค้าไม่เห็น</p>
+              </div>
+            )}
+            <button class="btn-primary w-full" type="submit" disabled={remaining <= 0}>
+              บันทึกการบรรจุ (เพิ่มสต็อก)
+            </button>
           </>
         )}
       </form>
 
       <section class="card space-y-2" aria-labelledby="lb-h">
-        <h2 id="lb-h" class="font-semibold">ฉลาก QR</h2>
-        {byVariant.length === 0 ? <p class="text-sm text-muted">บรรจุขวดก่อน แล้วพิมพ์ฉลากได้ที่นี่</p> : byVariant.map(([vid, x]) => (
-          <a class="btn-ghost w-full justify-start" href={`/admin/lots/${lot.code}/labels?variant=${vid}&count=${x.qty}`} target="_blank" rel="noopener">พิมพ์ฉลาก {x.label} ({x.qty} ดวง)</a>
-        ))}
-        <a class="inline-flex min-h-11 items-center text-sm underline" href={`/lot/${lot.code}`} target="_blank" rel="noopener">ดูหน้าที่ลูกค้าเห็นเมื่อสแกน QR</a>
+        <h2 id="lb-h" class="font-semibold">
+          ฉลาก QR
+        </h2>
+        {byVariant.length === 0 ? (
+          <p class="text-sm text-muted">บรรจุขวดก่อน แล้วพิมพ์ฉลากได้ที่นี่</p>
+        ) : (
+          byVariant.map(([vid, x]) => (
+            <a class="btn-ghost w-full justify-start" href={`/admin/lots/${lot.code}/labels?variant=${vid}&count=${x.qty}`} target="_blank" rel="noopener">
+              พิมพ์ฉลาก {x.label} ({x.qty} ดวง)
+            </a>
+          ))
+        )}
+        <a class="inline-flex min-h-11 items-center text-sm underline" href={`/lot/${lot.code}`} target="_blank" rel="noopener">
+          ดูหน้าที่ลูกค้าเห็นเมื่อสแกน QR
+        </a>
       </section>
     </div>
   </div>

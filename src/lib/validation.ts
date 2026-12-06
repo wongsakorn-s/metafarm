@@ -3,8 +3,7 @@ import { BOX_TYPES, HIVE_ORIGINS, HIVE_STATUSES } from '../db/schema.ts';
 import { HIVE_CODE_RE, normalizeHiveCode } from './hive-code.ts';
 
 /** วันนี้ตามเวลาไทย (YYYY-MM-DD) */
-export const todayBangkok = (now = new Date()) =>
-  new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+export const todayBangkok = (now = new Date()) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 
 /** ช่องฟอร์มว่าง → undefined */
 const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v);
@@ -14,7 +13,8 @@ const date = z.preprocess(
   blank,
   z.iso.date('วันที่ไม่ถูกต้อง').refine((d) => d <= todayBangkok(), 'วันที่ต้องไม่เกินวันนี้'),
 );
-const int = (max: number) => z.preprocess(blank, z.coerce.number('ต้องเป็นตัวเลข').int('ต้องเป็นจำนวนเต็ม').min(0, 'ต้องไม่ติดลบ').max(max, `ต้องไม่เกิน ${max.toLocaleString()}`));
+const int = (max: number) =>
+  z.preprocess(blank, z.coerce.number('ต้องเป็นตัวเลข').int('ต้องเป็นจำนวนเต็ม').min(0, 'ต้องไม่ติดลบ').max(max, `ต้องไม่เกิน ${max.toLocaleString()}`));
 // รหัสรัง: ตัวอักษร + เลข (A25, B12, G108) — แปลงด้วย normalizeHiveCode (ตัวเล็ก/ขีด/0 นำหน้า) · ดู src/lib/hive-code.ts
 const CODE_MSG = 'รหัสรังเป็นตัวอักษรอังกฤษตามด้วยเลข เช่น A25, B12, G108';
 const hiveCode = z.preprocess((v) => (typeof v === 'string' ? (normalizeHiveCode(v) ?? v.trim()) : v), z.string().regex(HIVE_CODE_RE, CODE_MSG));
@@ -45,7 +45,12 @@ export const queenCellSchema = z.object({
 
 export const broodSplitSchema = z.object({ occurredOn: date, targetCode: opt(hiveCode), note, idem });
 
-export const noteSchema = z.object({ occurredOn: date, note: z.preprocess(blank, z.string('กรอกหมายเหตุ').max(1000)), idem, isPublic: z.preprocess((v) => v === 'on' || v === '1', z.boolean()) });
+export const noteSchema = z.object({
+  occurredOn: date,
+  note: z.preprocess(blank, z.string('กรอกหมายเหตุ').max(1000)),
+  idem,
+  isPublic: z.preprocess((v) => v === 'on' || v === '1', z.boolean()),
+});
 
 export const statusSchema = z
   .object({

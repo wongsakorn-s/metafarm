@@ -36,12 +36,24 @@ const videoPoster = hive?.video?.key
     : cover;
 // ข้อความแทนรูปของรังที่ขาย: ใช้คำอธิบายที่เจ้าของใส่ไว้ ถ้าเป็นข้อความตั้งต้นของระบบให้ใช้คำอธิบายสำหรับผู้ซื้อ
 const photoAlt = (p: { alt: string | null }, i: number) =>
-  p.alt && p.alt !== `รูปรัง ${hive?.code}` ? p.alt : (i === 0 ? `ความสมบูรณ์ภายในรังชันโรงขนเงิน ${hive?.code}` : `รังชันโรงขนเงิน ${hive?.code} มุมที่ ${i + 1}`);
+  p.alt && p.alt !== `รูปรัง ${hive?.code}` ? p.alt : i === 0 ? `ความสมบูรณ์ภายในรังชันโรงขนเงิน ${hive?.code}` : `รังชันโรงขนเงิน ${hive?.code} มุมที่ ${i + 1}`;
 // ราคารังที่ตั้งขาย = เจ้าของฟาร์มตั้งเองในหลังบ้าน จึงถือว่ายืนยันแล้ว
 const jsonLd = hive
   ? [
-      productLd({ name: `รังชันโรงขนเงิน ${hive.code}`, description: originText || null, url: `/products/hives/${hive.code}`, image: cover, brand: site.name }, [{ priceThb: hive.priceThb, confirmed: true, inStock: true }], Astro.url.origin),
-      breadcrumbLd([['หน้าแรก', '/'], ['สินค้า', '/products'], ['รังสมบูรณ์', '/products/hives'], [`รัง ${hive.code}`, `/products/hives/${hive.code}`]], Astro.url.origin),
+      productLd(
+        { name: `รังชันโรงขนเงิน ${hive.code}`, description: originText || null, url: `/products/hives/${hive.code}`, image: cover, brand: site.name },
+        [{ priceThb: hive.priceThb, confirmed: true, inStock: true }],
+        Astro.url.origin,
+      ),
+      breadcrumbLd(
+        [
+          ['หน้าแรก', '/'],
+          ['สินค้า', '/products'],
+          ['รังสมบูรณ์', '/products/hives'],
+          [`รัง ${hive.code}`, `/products/hives/${hive.code}`],
+        ],
+        Astro.url.origin,
+      ),
     ]
   : undefined;
 ---
@@ -60,13 +72,22 @@ const jsonLd = hive
     ogImage={photos[0] ? cover : undefined}
     jsonLd={jsonLd}
   >
-    <Breadcrumbs items={[{ label: 'หน้าแรก', href: '/' }, { label: 'สินค้า', href: '/products' }, { label: 'รังสมบูรณ์', href: '/products/hives' }, { label: `รัง ${hive.code}` }]} />
+    <Breadcrumbs
+      items={[
+        { label: 'หน้าแรก', href: '/' },
+        { label: 'สินค้า', href: '/products' },
+        { label: 'รังสมบูรณ์', href: '/products/hives' },
+        { label: `รัง ${hive.code}` },
+      ]}
+    />
     {/* มือถือ: หัวข้อ/ราคา → รูป → ข้อมูล/ปุ่มสั่ง → วิดีโอ  |  คอม: ซ้าย = รูป+วิดีโอ, ขวา = หัวข้อ/ราคา/ข้อมูล
         หัวข้อ (h1) ชุดเดียวสำหรับทั้งสองขนาด — ใช้ order ให้มือถือขึ้นก่อนรูป (ขั้น 4 ของ docs/14) */}
     <div class="grid gap-6 md:grid-cols-[1.1fr_1fr] md:items-start" data-gallery>
       <header class="order-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:order-none md:col-start-2 md:row-start-1 md:block">
         <h1 class="text-2xl font-bold text-palm-900 md:text-3xl">รังสมบูรณ์ {hive.code}</h1>
-        <p data-num class="text-2xl font-bold text-palm-700 md:mt-1 md:text-3xl">{formatPrice(hive.priceThb)} <span class="text-[0.8125rem] font-normal text-muted md:text-base">({SHIPPING_NOTE})</span></p>
+        <p data-num class="text-2xl font-bold text-palm-700 md:mt-1 md:text-3xl">
+          {formatPrice(hive.priceThb)} <span class="text-[0.8125rem] font-normal text-muted md:text-base">({SHIPPING_NOTE})</span>
+        </p>
       </header>
       <section aria-label="รูปรัง" class="order-2 md:order-none md:col-start-1 md:row-span-2 md:row-start-1" data-zoom-group>
         <MediaGallery
@@ -79,7 +100,14 @@ const jsonLd = hive
           videoTitle={`วิดีโอรัง ${hive.code}`}
           sizes="(min-width: 768px) 50vw, 100vw"
         >
-          <img slot="empty" src={cover} width="800" height="600" alt={`รังชันโรงขนเงิน ${hive.code}`} class="aspect-[4/3] w-full rounded-2xl bg-palm-50 object-cover shadow-card" />
+          <img
+            slot="empty"
+            src={cover}
+            width="800"
+            height="600"
+            alt={`รังชันโรงขนเงิน ${hive.code}`}
+            class="aspect-[4/3] w-full rounded-2xl bg-palm-50 object-cover shadow-card"
+          />
         </MediaGallery>
       </section>
 
@@ -89,17 +117,60 @@ const jsonLd = hive
         <ContactButtons class="mt-4" intent="order" block message={msg} phoneHint={`โทรสอบถาม แล้วบอกว่าสนใจรัง ${hive.code}`} />
 
         <dl class="card mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          <dt class="text-muted">สายพันธุ์</dt><dd>{speciesLabel(hive.species)}</dd>
-          {originText && <><dt class="text-muted">ที่มา</dt><dd>{originText}</dd></>}
-          {hive.boxType !== 'unknown' && <><dt class="text-muted">กล่องรัง</dt><dd>{boxLabel[hive.boxType]}</dd></>}
-          {hive.acquiredOn && <><dt class="text-muted">{acquiredLabel(hive.origin)}</dt><dd>{formatThaiDate(hive.acquiredOn, hive.acquiredOnPrecision ?? 'day')}</dd></>}
-          {hive.queenBornOn && <><dt class="text-muted">นางพญาเกิด</dt><dd>{formatThaiDate(hive.queenBornOn)}</dd></>}
-          {hive.queenSource && <><dt class="text-muted">ไข่นางพญาจาก</dt><dd><a class="text-palm-700 underline" href={`/passport/${hive.queenSource}`}>รัง {hive.queenSource}</a></dd></>}
-          {hive.broodSource && <><dt class="text-muted">ไข่อ่อนจาก</dt><dd><a class="text-palm-700 underline" href={`/passport/${hive.broodSource}`}>รัง {hive.broodSource}</a></dd></>}
+          <dt class="text-muted">สายพันธุ์</dt>
+          <dd>{speciesLabel(hive.species)}</dd>
+          {originText && (
+            <>
+              <dt class="text-muted">ที่มา</dt>
+              <dd>{originText}</dd>
+            </>
+          )}
+          {hive.boxType !== 'unknown' && (
+            <>
+              <dt class="text-muted">กล่องรัง</dt>
+              <dd>{boxLabel[hive.boxType]}</dd>
+            </>
+          )}
+          {hive.acquiredOn && (
+            <>
+              <dt class="text-muted">{acquiredLabel(hive.origin)}</dt>
+              <dd>{formatThaiDate(hive.acquiredOn, hive.acquiredOnPrecision ?? 'day')}</dd>
+            </>
+          )}
+          {hive.queenBornOn && (
+            <>
+              <dt class="text-muted">นางพญาเกิด</dt>
+              <dd>{formatThaiDate(hive.queenBornOn)}</dd>
+            </>
+          )}
+          {hive.queenSource && (
+            <>
+              <dt class="text-muted">ไข่นางพญาจาก</dt>
+              <dd>
+                <a class="text-palm-700 underline" href={`/passport/${hive.queenSource}`}>
+                  รัง {hive.queenSource}
+                </a>
+              </dd>
+            </>
+          )}
+          {hive.broodSource && (
+            <>
+              <dt class="text-muted">ไข่อ่อนจาก</dt>
+              <dd>
+                <a class="text-palm-700 underline" href={`/passport/${hive.broodSource}`}>
+                  รัง {hive.broodSource}
+                </a>
+              </dd>
+            </>
+          )}
         </dl>
-        <a class="btn-ghost mt-4 w-full" href={`/passport/${hive.code}`}><Icon name="passport" class="inline-block size-[1.15em] align-[-0.2em]" /> ดูสมุดพกรัง {hive.code} (ประวัติทั้งหมด)</a>
+        <a class="btn-ghost mt-4 w-full" href={`/passport/${hive.code}`}>
+          <Icon name="passport" class="inline-block size-[1.15em] align-[-0.2em]" /> ดูสมุดพกรัง {hive.code} (ประวัติทั้งหมด)
+        </a>
       </section>
     </div>
-    <div class="mt-10"><HowToOrder buttons={false} message={orderMessage('', { code: hive.code, price: hive.priceThb })} /></div>
+    <div class="mt-10">
+      <HowToOrder buttons={false} message={orderMessage('', { code: hive.code, price: hive.priceThb })} />
+    </div>
   </PublicLayout>
 )}

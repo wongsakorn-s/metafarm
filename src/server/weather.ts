@@ -10,9 +10,18 @@ const MIN_INTERVAL_MS = 6 * 3600_000;
 /** ดึงทีละไม่เกินกี่ปีต่อการเปิดหน้า 1 ครั้ง (ที่เหลือดึงต่อครั้งหน้า) — คุมเวลา/CPU ของ Worker */
 const MAX_YEARS_PER_RUN = 2;
 
-const getSetting = async (db: Db, key: string) => (await db.select({ v: settings.value }).from(settings).where(sql`${settings.key} = ${key}`))[0]?.v;
+const getSetting = async (db: Db, key: string) =>
+  (
+    await db
+      .select({ v: settings.value })
+      .from(settings)
+      .where(sql`${settings.key} = ${key}`)
+  )[0]?.v;
 const setSetting = (db: Db, key: string, value: string) =>
-  db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` } });
+  db
+    .insert(settings)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` } });
 
 export interface WeatherStatus {
   /** วันล่าสุดที่มีข้อมูล */
@@ -34,7 +43,9 @@ export async function ensureWeather(db: Db, loc: FarmLocation, startIso: string,
     await db.batch([db.delete(weatherDaily), setSetting(db, 'weather.coords', key), setSetting(db, 'weather.lastFetchAt', '')]);
   }
   const have = Object.fromEntries(
-    (await db.all<{ y: string; n: number }>(sql`select substr(date, 1, 4) as y, count(*) as n from weather_daily where t_max is not null group by y`)).map((r) => [Number(r.y), r.n]),
+    (await db.all<{ y: string; n: number }>(sql`select substr(date, 1, 4) as y, count(*) as n from weather_daily where t_max is not null group by y`)).map(
+      (r) => [Number(r.y), r.n],
+    ),
   );
   const todo = yearsToFetch(have, startIso, todayIso);
   let error: string | undefined;
@@ -56,7 +67,11 @@ export async function ensureWeather(db: Db, loc: FarmLocation, startIso: string,
   }
   const [s] = await db.all<{ latest: string | null; n: number }>(sql`select max(date) as latest, count(*) as n from weather_daily where t_max is not null`);
   const left = yearsToFetch(
-    Object.fromEntries((await db.all<{ y: string; n: number }>(sql`select substr(date, 1, 4) as y, count(*) as n from weather_daily where t_max is not null group by y`)).map((r) => [Number(r.y), r.n])),
+    Object.fromEntries(
+      (await db.all<{ y: string; n: number }>(sql`select substr(date, 1, 4) as y, count(*) as n from weather_daily where t_max is not null group by y`)).map(
+        (r) => [Number(r.y), r.n],
+      ),
+    ),
     startIso,
     todayIso,
   ).length;
@@ -69,10 +84,19 @@ async function saveDays(db: Db, days: WeatherDay[]) {
   for (let i = 0; i < days.length; i += 15) {
     const rows = days.slice(i, i + 15);
     stmts.push(
-      db.insert(weatherDaily).values(rows).onConflictDoUpdate({
-        target: weatherDaily.date,
-        set: { tMax: sql`excluded.t_max`, tMin: sql`excluded.t_min`, rainMm: sql`excluded.rain_mm`, humidity: sql`excluded.humidity`, fetchedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))` },
-      }),
+      db
+        .insert(weatherDaily)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: weatherDaily.date,
+          set: {
+            tMax: sql`excluded.t_max`,
+            tMin: sql`excluded.t_min`,
+            rainMm: sql`excluded.rain_mm`,
+            humidity: sql`excluded.humidity`,
+            fetchedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+          },
+        }),
     );
   }
   for (let i = 0; i < stmts.length; i += 50) {

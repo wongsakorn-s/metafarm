@@ -31,7 +31,7 @@ export interface SiteSettings {
   /** รังที่ใช้รูปสมุดพกเป็นรูปหัวหน้าแรก (ว่าง = ใช้โลโก้) — เจ้าของเลือกเองในหลังบ้าน */
   heroHive: string;
   /** วิดีโอแนะนำฟาร์มบนหน้าแรก: ไฟล์ใน R2 (/video/*) หรือ YouTube · null = ยังไม่มี */
-  homeVideo: ({ key: string; youtubeId?: undefined } | { youtubeId: string; key?: undefined }) & { seconds?: number } | null;
+  homeVideo: (({ key: string; youtubeId?: undefined } | { youtubeId: string; key?: undefined }) & { seconds?: number }) | null;
 }
 
 /** ค่าเริ่มต้น (ตัวอย่าง) ใช้จนกว่าเจ้าของฟาร์มจะบันทึกค่าจริง */
@@ -75,11 +75,17 @@ export function parseSettingRows(rows: { key: string; value: string }[]): SiteSe
     courses,
     paymentInfo: map.get('payment.info') ?? '',
     heroHive: map.get('site.heroHive') ?? '',
-    homeVideo: map.get('home.videoKey') ? { key: map.get('home.videoKey')!, seconds: Number(map.get('home.videoSec')) || undefined } : map.get('home.videoYoutube') ? { youtubeId: map.get('home.videoYoutube')! } : null,
+    homeVideo: map.get('home.videoKey')
+      ? { key: map.get('home.videoKey')!, seconds: Number(map.get('home.videoSec')) || undefined }
+      : map.get('home.videoYoutube')
+        ? { youtubeId: map.get('home.videoYoutube')! }
+        : null,
     farm: (() => {
       const lat = Number(map.get('farm.lat'));
       const lng = Number(map.get('farm.lng'));
-      return Number.isFinite(lat) && Number.isFinite(lng) && map.has('farm.lat') ? { lat, lng, isDefault: false } : { ...DEFAULT_FARM_LOCATION, isDefault: true };
+      return Number.isFinite(lat) && Number.isFinite(lng) && map.has('farm.lat')
+        ? { lat, lng, isDefault: false }
+        : { ...DEFAULT_FARM_LOCATION, isDefault: true };
     })(),
   };
 }
@@ -142,8 +148,14 @@ const httpsUrl = (hosts: RegExp, what: string) =>
 
 export const contactSchema = z
   .object({
-    lineId: z.preprocess(blank, z.string().refine((s) => s === '' || /^@?[A-Za-z0-9._-]{2,40}$/.test(s), 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (LINE OA ขึ้นต้นด้วย @)')),
-    phone: z.preprocess(blank, z.string().refine((s) => s === '' || (/^[0-9+\-\s()]{8,20}$/.test(s) && s.replace(/\D/g, '').length >= 8), 'เบอร์โทรไม่ถูกต้อง (เช่น 081-234-5678)')),
+    lineId: z.preprocess(
+      blank,
+      z.string().refine((s) => s === '' || /^@?[A-Za-z0-9._-]{2,40}$/.test(s), 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (LINE OA ขึ้นต้นด้วย @)'),
+    ),
+    phone: z.preprocess(
+      blank,
+      z.string().refine((s) => s === '' || (/^[0-9+\-\s()]{8,20}$/.test(s) && s.replace(/\D/g, '').length >= 8), 'เบอร์โทรไม่ถูกต้อง (เช่น 081-234-5678)'),
+    ),
     facebookUrl: httpsUrl(/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'Facebook'),
     // ไม่ส่งมา (ฟอร์มเก่า) = ว่าง → แปลงจากลิงก์ Facebook ให้
     messengerUrl: z.preprocess((v) => v ?? '', httpsUrl(/^(m\.me|(www\.)?messenger\.com)$/, 'Messenger (m.me)')),
@@ -151,7 +163,10 @@ export const contactSchema = z
     mapUrl: httpsUrl(/^(maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl|g\.co)$/, 'Google Maps'),
     confirmed: checkbox,
   })
-  .refine((d) => !d.confirmed || d.lineId !== '' || d.phone !== '' || d.facebookUrl !== '' || d.messengerUrl !== '', { message: 'ยืนยันข้อมูลจริงได้ต่อเมื่อมี LINE, Messenger หรือเบอร์โทรอย่างน้อยหนึ่งช่อง', path: ['confirmed'] });
+  .refine((d) => !d.confirmed || d.lineId !== '' || d.phone !== '' || d.facebookUrl !== '' || d.messengerUrl !== '', {
+    message: 'ยืนยันข้อมูลจริงได้ต่อเมื่อมี LINE, Messenger หรือเบอร์โทรอย่างน้อยหนึ่งช่อง',
+    path: ['confirmed'],
+  });
 
 export const courseSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,60}$/),
@@ -182,14 +197,20 @@ export function courseToRows(d: z.output<typeof courseSchema>): { key: string; v
 
 /** พิกัดฟาร์ม: "12.98, 101.22" หรือวางลิงก์ Google Maps แบบยาว (ที่มี @lat,lng) */
 export const locationSchema = z.object({
-  coords: z.preprocess(blank, z.string().max(500).transform((v, ctx) => {
-    const loc = parseLatLng(v);
-    if (!loc) {
-      ctx.addIssue({ code: 'custom', message: 'อ่านพิกัดไม่ได้ — ใส่แบบ 12.98, 101.22 (ละติจูด, ลองจิจูด ในประเทศไทย)' });
-      return z.NEVER;
-    }
-    return loc;
-  })),
+  coords: z.preprocess(
+    blank,
+    z
+      .string()
+      .max(500)
+      .transform((v, ctx) => {
+        const loc = parseLatLng(v);
+        if (!loc) {
+          ctx.addIssue({ code: 'custom', message: 'อ่านพิกัดไม่ได้ — ใส่แบบ 12.98, 101.22 (ละติจูด, ลองจิจูด ในประเทศไทย)' });
+          return z.NEVER;
+        }
+        return loc;
+      }),
+  ),
 });
 export function locationToRows(d: z.output<typeof locationSchema>): { key: string; value: string }[] {
   return [
@@ -200,7 +221,10 @@ export function locationToRows(d: z.output<typeof locationSchema>): { key: strin
 
 /** รูปหัวหน้าแรก: รหัสรัง (ว่าง = ใช้โลโก้) */
 export const heroSchema = z.object({
-  heroHive: z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? '' : (normalizeHiveCode(v) ?? v.trim())) : v), z.string().refine((c) => c === '' || HIVE_CODE_RE.test(c), 'ใส่รหัสรัง เช่น A25 หรือ B12 (เว้นว่าง = ใช้โลโก้)')),
+  heroHive: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? '' : (normalizeHiveCode(v) ?? v.trim())) : v),
+    z.string().refine((c) => c === '' || HIVE_CODE_RE.test(c), 'ใส่รหัสรัง เช่น A25 หรือ B12 (เว้นว่าง = ใช้โลโก้)'),
+  ),
 });
 
 export const paymentSchema = z.object({ paymentInfo: z.preprocess(blank, z.string().max(500, 'ยาวเกินไป (ไม่เกิน 500 ตัวอักษร)')) });

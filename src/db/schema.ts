@@ -1,33 +1,21 @@
 import { sql } from 'drizzle-orm';
-import {
-  type AnySQLiteColumn,
-  check,
-  index,
-  integer,
-  primaryKey,
-  real,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // วันที่เก็บเป็น ISO 'YYYY-MM-DD' (text), เวลาเก็บเป็น ISO datetime UTC (text)
 const timestamps = {
-  createdAt: text('created_at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
-  updatedAt: text('updated_at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  updatedAt: text('updated_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 };
 
 export const HIVE_ORIGINS = ['purchased', 'queen_bred', 'split', 'natural', 'unknown'] as const;
 export const HIVE_STATUSES = ['active', 'sold', 'collapsed', 'unknown'] as const;
 export const BOX_TYPES = ['metafarm', 'teak_2room', 'log', 'other', 'unknown'] as const;
 export const DATE_PRECISIONS = ['day', 'month', 'year'] as const;
-export const EVENT_TYPES = [
-  'honey_harvest',
-  'queen_cell_taken',
-  'brood_split',
-  'note',
-  'status_change',
-] as const;
+export const EVENT_TYPES = ['honey_harvest', 'queen_cell_taken', 'brood_split', 'note', 'status_change'] as const;
 export const MEDIA_KINDS = ['passport', 'sale', 'video'] as const;
 export const GALLERY_MEDIA_TYPES = ['photo', 'video'] as const;
 /** หมวดรูปในหน้า Gallery (เจ้าของฟาร์ม 2026-10-10) — ชื่อหมวดภาษาไทยอยู่ที่ src/lib/gallery.ts */
@@ -75,12 +63,8 @@ export const hives = sqliteTable(
     acquiredOn: text('acquired_on'),
     acquiredOnPrecision: text('acquired_on_precision', { enum: DATE_PRECISIONS }),
     queenBornOn: text('queen_born_on'),
-    queenSourceHiveId: integer('queen_source_hive_id').references(
-      (): AnySQLiteColumn => hives.id,
-    ),
-    broodSourceHiveId: integer('brood_source_hive_id').references(
-      (): AnySQLiteColumn => hives.id,
-    ),
+    queenSourceHiveId: integer('queen_source_hive_id').references((): AnySQLiteColumn => hives.id),
+    broodSourceHiveId: integer('brood_source_hive_id').references((): AnySQLiteColumn => hives.id),
     boxType: text('box_type', { enum: BOX_TYPES }).notNull().default('unknown'),
     status: text('status', { enum: HIVE_STATUSES }).notNull().default('active'),
     statusChangedOn: text('status_changed_on'),
@@ -121,9 +105,7 @@ export const hiveEvents = sqliteTable(
       .references(() => hives.id),
     type: text('type', { enum: EVENT_TYPES }).notNull(),
     occurredOn: text('occurred_on').notNull(),
-    occurredOnPrecision: text('occurred_on_precision', { enum: DATE_PRECISIONS })
-      .notNull()
-      .default('day'),
+    occurredOnPrecision: text('occurred_on_precision', { enum: DATE_PRECISIONS }).notNull().default('day'),
     honeyMl: integer('honey_ml'),
     propolisG: integer('propolis_g'),
     pollenG: integer('pollen_g'),
@@ -200,23 +182,23 @@ export const products = sqliteTable(
 export const productVariants = sqliteTable(
   'product_variants',
   {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  productId: integer('product_id')
-    .notNull()
-    .references(() => products.id),
-  label: text('label').notNull(),
-  sizeMl: integer('size_ml'),
-  priceThb: integer('price_thb').notNull(),
-  /** false = ราคาตัวอย่าง (เว็บจะแสดงป้าย "ราคาตัวอย่าง") — กลายเป็น true เมื่อเจ้าของฟาร์มบันทึกราคาในหลังบ้าน */
-  priceConfirmed: integer('price_confirmed', { mode: 'boolean' }).notNull().default(false),
-  stockQty: integer('stock_qty').notNull().default(0),
-  /** ต้นทุนต่อชิ้น (ใช้คิดกำไร) — สินค้าที่ไม่มีล็อต เช่นรังเปล่า · น้ำผึ้งใช้ต้นทุนตอนบรรจุขวดของล็อตก่อน · ข้อมูลหลังบ้าน */
-  unitCost: integer('unit_cost'),
-  harvestYearBe: integer('harvest_year_be'),
-  sortOrder: integer('sort_order').notNull().default(0),
-  /** ซ่อนขนาดที่เลิกขาย (ไม่ลบ — ออเดอร์/การบรรจุเก่าอ้างถึง) · ไม่แสดงบนเว็บ ในฟอร์มออเดอร์ใหม่ และการบรรจุขวด */
-  hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
-  ...timestamps,
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id),
+    label: text('label').notNull(),
+    sizeMl: integer('size_ml'),
+    priceThb: integer('price_thb').notNull(),
+    /** false = ราคาตัวอย่าง (เว็บจะแสดงป้าย "ราคาตัวอย่าง") — กลายเป็น true เมื่อเจ้าของฟาร์มบันทึกราคาในหลังบ้าน */
+    priceConfirmed: integer('price_confirmed', { mode: 'boolean' }).notNull().default(false),
+    stockQty: integer('stock_qty').notNull().default(0),
+    /** ต้นทุนต่อชิ้น (ใช้คิดกำไร) — สินค้าที่ไม่มีล็อต เช่นรังเปล่า · น้ำผึ้งใช้ต้นทุนตอนบรรจุขวดของล็อตก่อน · ข้อมูลหลังบ้าน */
+    unitCost: integer('unit_cost'),
+    harvestYearBe: integer('harvest_year_be'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    /** ซ่อนขนาดที่เลิกขาย (ไม่ลบ — ออเดอร์/การบรรจุเก่าอ้างถึง) · ไม่แสดงบนเว็บ ในฟอร์มออเดอร์ใหม่ และการบรรจุขวด */
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
   },
   (t) => [index('product_variants_product_idx').on(t.productId)],
 );
@@ -248,18 +230,16 @@ export const sessions = sqliteTable(
     expiresAt: text('expires_at').notNull(),
     ...timestamps,
   },
-  (t) => [
-    uniqueIndex('sessions_token_uq').on(t.tokenHash),
-    index('sessions_user_idx').on(t.userId),
-    index('sessions_expires_idx').on(t.expiresAt),
-  ],
+  (t) => [uniqueIndex('sessions_token_uq').on(t.tokenHash), index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
 );
 
 /** การตั้งค่าที่เจ้าของฟาร์มแก้เองจากหลังบ้าน (ช่องทางติดต่อ, หลักสูตรอบรม) — ดู src/lib/settings.ts */
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
-  updatedAt: text('updated_at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  updatedAt: text('updated_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
 /** บันทึกการล็อกอินผิด เพื่อจำกัดจำนวนครั้ง (เก็บเฉพาะ hash ของ email+IP) */
@@ -268,7 +248,9 @@ export const loginAttempts = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     keyHash: text('key_hash').notNull(),
-    at: text('at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    at: text('at')
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   },
   (t) => [index('login_attempts_key_idx').on(t.keyHash, t.at)],
 );
@@ -279,25 +261,25 @@ export const loginAttempts = sqliteTable(
  */
 export const onceKeys = sqliteTable('once_keys', {
   key: text('key').primaryKey(),
-  at: text('at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  at: text('at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
 export const auditLogs = sqliteTable(
   'audit_logs',
   {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  userId: integer('user_id').references(() => users.id),
-  action: text('action').notNull(),
-  entity: text('entity').notNull(),
-  entityId: integer('entity_id'),
-  diff: text('diff', { mode: 'json' }),
-  at: text('at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').references(() => users.id),
+    action: text('action').notNull(),
+    entity: text('entity').notNull(),
+    entityId: integer('entity_id'),
+    diff: text('diff', { mode: 'json' }),
+    at: text('at')
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   },
-  (t) => [
-    index('audit_logs_user_idx').on(t.userId),
-    index('audit_logs_entity_idx').on(t.entity, t.entityId),
-    index('audit_logs_at_idx').on(t.at),
-  ],
+  (t) => [index('audit_logs_user_idx').on(t.userId), index('audit_logs_entity_idx').on(t.entity, t.entityId), index('audit_logs_at_idx').on(t.at)],
 );
 
 /**
@@ -312,7 +294,9 @@ export const weatherDaily = sqliteTable('weather_daily', {
   rainMm: real('rain_mm'),
   humidity: real('humidity'),
   source: text('source').notNull().default('nasa-power'),
-  fetchedAt: text('fetched_at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  fetchedAt: text('fetched_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
 // ---------- ขาย (Phase 4.2) — ข้อมูลหลังบ้านทั้งหมด ห้ามแสดงบนเว็บสาธารณะ ----------
@@ -361,7 +345,9 @@ export const orderItems = sqliteTable(
   'order_items',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    orderId: integer('order_id').notNull().references(() => orders.id),
+    orderId: integer('order_id')
+      .notNull()
+      .references(() => orders.id),
     kind: text('kind', { enum: ['variant', 'hive'] }).notNull(),
     variantId: integer('variant_id').references(() => productVariants.id),
     hiveId: integer('hive_id').references(() => hives.id),
@@ -391,9 +377,15 @@ export const orderItems = sqliteTable(
 export const hiveHolds = sqliteTable(
   'hive_holds',
   {
-    hiveId: integer('hive_id').primaryKey().references(() => hives.id),
-    orderId: integer('order_id').notNull().references(() => orders.id),
-    at: text('at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    hiveId: integer('hive_id')
+      .primaryKey()
+      .references(() => hives.id),
+    orderId: integer('order_id')
+      .notNull()
+      .references(() => orders.id),
+    at: text('at')
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   },
   (t) => [index('hive_holds_order_idx').on(t.orderId)],
 );
@@ -414,15 +406,23 @@ export const honeyLots = sqliteTable(
     createdBy: integer('created_by').references(() => users.id),
     ...timestamps,
   },
-  (t) => [uniqueIndex('honey_lots_code_uq').on(t.code), uniqueIndex('honey_lots_create_key_uq').on(t.createKey), check('honey_lots_ml_pos', sql`${t.totalMl} > 0`)],
+  (t) => [
+    uniqueIndex('honey_lots_code_uq').on(t.code),
+    uniqueIndex('honey_lots_create_key_uq').on(t.createKey),
+    check('honey_lots_ml_pos', sql`${t.totalMl} > 0`),
+  ],
 );
 
 /** การเก็บน้ำหวานที่รวมอยู่ในล็อต — การเก็บหนึ่งครั้งอยู่ได้ล็อตเดียว */
 export const lotSources = sqliteTable(
   'lot_sources',
   {
-    lotId: integer('lot_id').notNull().references(() => honeyLots.id),
-    eventId: integer('event_id').notNull().references(() => hiveEvents.id),
+    lotId: integer('lot_id')
+      .notNull()
+      .references(() => honeyLots.id),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => hiveEvents.id),
   },
   (t) => [uniqueIndex('lot_sources_event_uq').on(t.eventId), index('lot_sources_lot_idx').on(t.lotId)],
 );
@@ -432,8 +432,12 @@ export const bottlings = sqliteTable(
   'bottlings',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    lotId: integer('lot_id').notNull().references(() => honeyLots.id),
-    variantId: integer('variant_id').notNull().references(() => productVariants.id),
+    lotId: integer('lot_id')
+      .notNull()
+      .references(() => honeyLots.id),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
     qty: integer('qty').notNull(),
     bottledOn: text('bottled_on').notNull(),
     unitCost: integer('unit_cost'),
@@ -441,7 +445,11 @@ export const bottlings = sqliteTable(
     createdBy: integer('created_by').references(() => users.id),
     ...timestamps,
   },
-  (t) => [index('bottlings_lot_idx').on(t.lotId, t.variantId), uniqueIndex('bottlings_create_key_uq').on(t.createKey), check('bottlings_qty_pos', sql`${t.qty} > 0 and coalesce(${t.unitCost}, 0) >= 0`)],
+  (t) => [
+    index('bottlings_lot_idx').on(t.lotId, t.variantId),
+    uniqueIndex('bottlings_create_key_uq').on(t.createKey),
+    check('bottlings_qty_pos', sql`${t.qty} > 0 and coalesce(${t.unitCost}, 0) >= 0`),
+  ],
 );
 
 /**
@@ -451,8 +459,12 @@ export const bottlings = sqliteTable(
 export const orderItemLots = sqliteTable(
   'order_item_lots',
   {
-    orderItemId: integer('order_item_id').notNull().references(() => orderItems.id),
-    lotId: integer('lot_id').notNull().references(() => honeyLots.id),
+    orderItemId: integer('order_item_id')
+      .notNull()
+      .references(() => orderItems.id),
+    lotId: integer('lot_id')
+      .notNull()
+      .references(() => honeyLots.id),
     qty: integer('qty').notNull(),
   },
   (t) => [primaryKey({ columns: [t.orderItemId, t.lotId] }), index('order_item_lots_lot_idx').on(t.lotId), check('order_item_lots_qty_pos', sql`${t.qty} > 0`)],
@@ -499,4 +511,3 @@ export const productPhotos = sqliteTable(
   },
   (t) => [uniqueIndex('product_photos_key_uq').on(t.r2Key), index('product_photos_product_idx').on(t.productId, t.sortOrder)],
 );
-

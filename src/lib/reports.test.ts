@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { bestSellers, monthlyRevenue, parseYear, reportYears, summarize, topCustomers, type SaleLine } from './reports.ts';
 
-const line = (o: Partial<SaleLine>): SaleLine => ({ orderCode: 'S2569-001', paidOn: '2026-03-10', customerId: 1, customer: 'ก', kind: 'variant', variantId: 1, label: 'น้ำผึ้ง 50 มล.', qty: 1, unitPrice: 100, unitCost: 40, ...o });
+const line = (o: Partial<SaleLine>): SaleLine => ({
+  orderCode: 'S2569-001',
+  paidOn: '2026-03-10',
+  customerId: 1,
+  customer: 'ก',
+  kind: 'variant',
+  variantId: 1,
+  label: 'น้ำผึ้ง 50 มล.',
+  qty: 1,
+  unitPrice: 100,
+  unitCost: 40,
+  ...o,
+});
 
 const lines: SaleLine[] = [
   line({ qty: 2 }), // ขาย 200 ต้นทุน 80

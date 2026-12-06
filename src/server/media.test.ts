@@ -14,14 +14,81 @@ afterAll(() => t?.close());
 const txt = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const seg = (marker: number, payload: number[]) => [0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload];
 // EXIF (little-endian): หมุน 90° (6) + ตัวชี้ GPS + ข้อความพิกัด
-const exif = [...txt('Exif\0\0II'), 42, 0, 8, 0, 0, 0, 2, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, ...txt('GPS 12.95N 101.14E')];
-const jpeg = new Uint8Array([0xff, 0xd8, ...seg(0xe1, exif), ...seg(0xdb, [0, ...Array<number>(64).fill(3)]), 0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x55, 0xff, 0xd9]);
+const exif = [
+  ...txt('Exif\0\0II'),
+  42,
+  0,
+  8,
+  0,
+  0,
+  0,
+  2,
+  0,
+  0x12,
+  0x01,
+  3,
+  0,
+  1,
+  0,
+  0,
+  0,
+  6,
+  0,
+  0,
+  0,
+  0x25,
+  0x88,
+  4,
+  0,
+  1,
+  0,
+  0,
+  0,
+  38,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  ...txt('GPS 12.95N 101.14E'),
+];
+const jpeg = new Uint8Array([
+  0xff,
+  0xd8,
+  ...seg(0xe1, exif),
+  ...seg(0xdb, [0, ...Array<number>(64).fill(3)]),
+  0xff,
+  0xda,
+  0,
+  8,
+  1,
+  1,
+  0,
+  0,
+  0x3f,
+  0,
+  0x55,
+  0xff,
+  0xd9,
+]);
 
 describe('uploadImages', () => {
   it('เก็บรูปโดยลบพิกัด GPS (ทั้งรูปเต็มและรูปย่อ) · คงการหมุนรูป', async () => {
     const hive = (await t.db.query.hives.findFirst({ where: (h, { eq }) => eq(h.id, 1) }))!;
     const file = new File([jpeg], 'phone.jpg', { type: 'image/jpeg' });
-    const r = await uploadImages(t.db, t.media, t.owner, hive, 'passport', [file], undefined, [new File([jpeg], 'phone-thumb.jpg', { type: 'image/jpeg' })], [new File([jpeg], 'phone-med.jpg', { type: 'image/jpeg' })]);
+    const r = await uploadImages(
+      t.db,
+      t.media,
+      t.owner,
+      hive,
+      'passport',
+      [file],
+      undefined,
+      [new File([jpeg], 'phone-thumb.jpg', { type: 'image/jpeg' })],
+      [new File([jpeg], 'phone-med.jpg', { type: 'image/jpeg' })],
+    );
     expect(r).toMatchObject({ added: 1, skipped: [] });
     const key = (await t.d1.prepare(`SELECT r2_key k FROM hive_media WHERE hive_id = 1`).first<{ k: string }>())!.k;
     for (const k of [key, `thumb/${key}`, `med/${key}`]) {
@@ -36,7 +103,10 @@ describe('uploadImages', () => {
     const hive = (await t.db.query.hives.findFirst({ where: (h, { eq }) => eq(h.id, 1) }))!;
     const fake = new File([new Uint8Array(100).fill(7)], 'x.jpg', { type: 'image/jpeg' });
     const big = new File([new Uint8Array(400 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' });
-    for (const [bad, label] of [[fake, 'not an image'], [big, 'too big']] as const) {
+    for (const [bad, label] of [
+      [fake, 'not an image'],
+      [big, 'too big'],
+    ] as const) {
       const r = await uploadImages(t.db, t.media, t.owner, hive, 'sale', [new File([jpeg], `${label}.jpg`, { type: 'image/jpeg' })], undefined, [], [bad]);
       expect(r, label).toMatchObject({ added: 1, skipped: [] });
     }

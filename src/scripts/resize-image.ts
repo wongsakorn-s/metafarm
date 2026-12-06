@@ -27,7 +27,8 @@ async function encode(bmp: ImageBitmap, maxEdge: number, quality: number): Promi
   return blob ? { blob, scale } : null;
 }
 
-const asFile = (blob: Blob, name: string, suffix = '') => new File([blob], `${baseName(name)}${suffix}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
+const asFile = (blob: Blob, name: string, suffix = '') =>
+  new File([blob], `${baseName(name)}${suffix}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
 
 export interface Prepared {
   file: File;

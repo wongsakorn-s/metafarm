@@ -25,7 +25,9 @@ const ADMIN_PAGES = (
 function adminCreds() {
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) return { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
   if (!existsSync('private/dev-owner.txt')) return null;
-  const [e, p] = readFileSync('private/dev-owner.txt', 'utf8').split(/\r?\n/).map((l) => l.split(/:\s*/)[1]?.trim());
+  const [e, p] = readFileSync('private/dev-owner.txt', 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.split(/:\s*/)[1]?.trim());
   return e && p ? { email: e, password: p } : null;
 }
 const creds = process.env.AXE_ADMIN === '0' ? null : adminCreds();

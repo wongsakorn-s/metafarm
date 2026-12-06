@@ -52,7 +52,11 @@ async function captureFrame(file: Blob): Promise<Blob> {
 /** ภาพปกตอนอัปโหลด: พลาดก็ข้าม ไม่กระทบการอัปโหลดวิดีโอ */
 const posterOf = (file: Blob) => captureFrame(file).catch(() => null);
 
-function put(url: string, body: Blob, onProgress: (done: number, total: number) => void): Promise<{ status: number; json: { ok?: boolean; message?: string; redirect?: string; key?: string } | null }> {
+function put(
+  url: string,
+  body: Blob,
+  onProgress: (done: number, total: number) => void,
+): Promise<{ status: number; json: { ok?: boolean; message?: string; redirect?: string; key?: string } | null }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
@@ -63,7 +67,11 @@ function put(url: string, body: Blob, onProgress: (done: number, total: number) 
     xhr.ontimeout = () => reject(new Error('network'));
     xhr.onload = () => {
       let json = null;
-      try { json = JSON.parse(xhr.responseText); } catch { /* ไม่ใช่ JSON */ }
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {
+        /* ไม่ใช่ JSON */
+      }
       resolve({ status: xhr.status, json });
     };
     xhr.send(body);

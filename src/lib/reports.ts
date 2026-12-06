@@ -31,7 +31,14 @@ const lineRevenue = (l: SaleLine) => l.qty * l.unitPrice;
 const lineCost = (l: SaleLine) => Math.round(l.qty * (l.unitCost ?? 0));
 
 export function summarize(lines: SaleLine[]): Summary {
-  const s: Summary = { revenue: 0, orders: new Set(lines.map((l) => l.orderCode)).size, costedRevenue: 0, cost: 0, profit: 0, uncosted: { lines: 0, revenue: 0 } };
+  const s: Summary = {
+    revenue: 0,
+    orders: new Set(lines.map((l) => l.orderCode)).size,
+    costedRevenue: 0,
+    cost: 0,
+    profit: 0,
+    uncosted: { lines: 0, revenue: 0 },
+  };
   for (const l of lines) {
     const rev = lineRevenue(l);
     s.revenue += rev;
@@ -57,7 +64,13 @@ export function monthlyRevenue(lines: SaleLine[]): number[] {
   return out;
 }
 
-export interface Seller { key: string; label: string; qty: number; revenue: number; profit: number | null }
+export interface Seller {
+  key: string;
+  label: string;
+  qty: number;
+  revenue: number;
+  profit: number | null;
+}
 
 /** สินค้าขายดี (เรียงตามยอดขาย) — ขวดแยกตามขนาด · รังรวมเป็นกลุ่มเดียว · กำไร null ถ้ามีบางรายการไม่รู้ต้นทุน */
 export function bestSellers(lines: SaleLine[]): Seller[] {
@@ -76,7 +89,12 @@ export function bestSellers(lines: SaleLine[]): Seller[] {
     .sort((a, b) => b.revenue - a.revenue || a.label.localeCompare(b.label, 'th'));
 }
 
-export interface TopCustomer { id: number; name: string; orders: number; revenue: number }
+export interface TopCustomer {
+  id: number;
+  name: string;
+  orders: number;
+  revenue: number;
+}
 
 /** ลูกค้าที่ซื้อมากที่สุด (ไม่นับออเดอร์ที่ไม่ระบุลูกค้า) */
 export function topCustomers(lines: SaleLine[], limit = 10): TopCustomer[] {

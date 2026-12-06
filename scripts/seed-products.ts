@@ -10,8 +10,7 @@ const PRODUCTS = [
     name: 'รัง MetaFarm (รังเปล่า)',
     category: 'hive_box',
     sortOrder: 20,
-    description:
-      'รังเลี้ยงชันโรงขนเงินที่ MetaFarm ออกแบบเอง เป็นรัง 2 ห้องแนวนอน ทำจากไม้สักทั้งหลัง ภายนอกทาเคลือบด้วยโพลียูรีเทนสูตรน้ำ เพื่อเพิ่มอายุการใช้งาน',
+    description: 'รังเลี้ยงชันโรงขนเงินที่ MetaFarm ออกแบบเอง เป็นรัง 2 ห้องแนวนอน ทำจากไม้สักทั้งหลัง ภายนอกทาเคลือบด้วยโพลียูรีเทนสูตรน้ำ เพื่อเพิ่มอายุการใช้งาน',
     variants: [{ label: 'รังเปล่า 1 รัง', sizeMl: null, priceThb: 690, harvestYearBe: null }],
   },
   {
@@ -50,17 +49,25 @@ if (process.argv.includes('--sql')) {
 }
 
 const { env, dispose } = await getPlatformProxy<{ DB: D1Database }>();
-let created = 0, kept = 0;
+let created = 0,
+  kept = 0;
 try {
   for (const p of PRODUCTS) {
     const exists = await env.DB.prepare('SELECT id FROM products WHERE slug = ?1').bind(p.slug).first<{ id: number }>();
-    if (exists) { kept++; continue; }
+    if (exists) {
+      kept++;
+      continue;
+    }
     const r = await env.DB.prepare('INSERT INTO products (slug, name, category, description, published, sort_order) VALUES (?1, ?2, ?3, ?4, 1, ?5)')
-      .bind(p.slug, p.name, p.category, p.description, p.sortOrder).run();
+      .bind(p.slug, p.name, p.category, p.description, p.sortOrder)
+      .run();
     const id = r.meta.last_row_id;
     for (const [i, v] of p.variants.entries()) {
-      await env.DB.prepare('INSERT INTO product_variants (product_id, label, size_ml, price_thb, price_confirmed, stock_qty, harvest_year_be, sort_order) VALUES (?1, ?2, ?3, ?4, 0, 0, ?5, ?6)')
-        .bind(id, v.label, v.sizeMl, v.priceThb, v.harvestYearBe, i).run();
+      await env.DB.prepare(
+        'INSERT INTO product_variants (product_id, label, size_ml, price_thb, price_confirmed, stock_qty, harvest_year_be, sort_order) VALUES (?1, ?2, ?3, ?4, 0, 0, ?5, ?6)',
+      )
+        .bind(id, v.label, v.sizeMl, v.priceThb, v.harvestYearBe, i)
+        .run();
     }
     created++;
   }

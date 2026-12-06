@@ -28,16 +28,26 @@ const where = values.remote ? '--remote' : '--local';
 const limit = values.limit ? Number(values.limit) : Infinity;
 
 const wranglerJs = join('node_modules', 'wrangler', 'bin', 'wrangler.js');
-const wranglerSync = (...args) => execFileSync(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+const wranglerSync = (...args) =>
+  execFileSync(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 const wrangler = (...args) => promisify(execFile)(process.execPath, [wranglerJs, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 const tmp = mkdtempSync(join(tmpdir(), 'mf-medium-'));
 let exitCode = 0;
 try {
   // รายชื่อรูป (ชุดเดียวกับ backup-media.mjs) เฉพาะไฟล์รูป ไม่รวมวิดีโอ
-  const out = wranglerSync('d1', 'execute', 'metafarm-db', where, '--json', '--command',
-    "SELECT r2_key AS k FROM hive_media WHERE r2_key IS NOT NULL UNION SELECT image_key FROM products WHERE image_key IS NOT NULL UNION SELECT r2_key FROM gallery_photos UNION SELECT r2_key FROM product_photos");
-  const keys = JSON.parse(out)[0].results.map((r) => r.k).filter((k) => typeof k === 'string' && !k.includes('..') && /\.(jpe?g|png|webp)$/i.test(k));
+  const out = wranglerSync(
+    'd1',
+    'execute',
+    'metafarm-db',
+    where,
+    '--json',
+    '--command',
+    'SELECT r2_key AS k FROM hive_media WHERE r2_key IS NOT NULL UNION SELECT image_key FROM products WHERE image_key IS NOT NULL UNION SELECT r2_key FROM gallery_photos UNION SELECT r2_key FROM product_photos',
+  );
+  const keys = JSON.parse(out)[0]
+    .results.map((r) => r.k)
+    .filter((k) => typeof k === 'string' && !k.includes('..') && /\.(jpe?g|png|webp)$/i.test(k));
   console.log(`${keys.length} รูปในฐานข้อมูล (${values.remote ? 'ระบบจริง' : 'ในเครื่อง'})`);
 
   const stat = { made: 0, had: 0, small: 0, missing: 0, failed: 0, todo: 0 };
@@ -49,18 +59,40 @@ try {
       const medKey = `med/${key}`;
       const f = (name) => join(tmp, `${id}-${name}`);
       try {
-        try { await wrangler('r2', 'object', 'get', `${BUCKET}/${medKey}`, '--file', f('probe'), where); stat.had++; continue; } catch { /* ยังไม่มี */ }
-        if (!values.yes) { stat.todo++; continue; }
+        try {
+          await wrangler('r2', 'object', 'get', `${BUCKET}/${medKey}`, '--file', f('probe'), where);
+          stat.had++;
+          continue;
+        } catch {
+          /* ยังไม่มี */
+        }
+        if (!values.yes) {
+          stat.todo++;
+          continue;
+        }
         n++;
-        try { await wrangler('r2', 'object', 'get', `${BUCKET}/${key}`, '--file', f('src'), where); } catch { stat.missing++; console.error(`ไม่พบรูปเต็มใน R2: ${key}`); continue; }
+        try {
+          await wrangler('r2', 'object', 'get', `${BUCKET}/${key}`, '--file', f('src'), where);
+        } catch {
+          stat.missing++;
+          console.error(`ไม่พบรูปเต็มใน R2: ${key}`);
+          continue;
+        }
         const bytes = readFileSync(f('src'));
         const meta = await sharp(bytes, { failOn: 'none' }).metadata();
         const longEdge = Math.max(meta.width ?? 0, meta.height ?? 0);
-        if (longEdge <= MEDIUM_EDGE) { stat.small++; continue; }
+        if (longEdge <= MEDIUM_EDGE) {
+          stat.small++;
+          continue;
+        }
         const resized = sharp(bytes, { failOn: 'none' }).rotate().resize({ width: MEDIUM_EDGE, height: MEDIUM_EDGE, fit: 'inside', withoutEnlargement: true }); // .rotate() หมุนตาม EXIF และผลลัพธ์ไม่มีข้อมูลกล้อง/GPS
         let buf = await resized.clone().webp({ quality: 78 }).toBuffer();
         if (buf.length > MAX_MEDIUM_BYTES) buf = await resized.clone().webp({ quality: 60 }).toBuffer();
-        if (buf.length > MAX_MEDIUM_BYTES) { stat.failed++; console.error(`ใหญ่เกิน ${MAX_MEDIUM_BYTES / 1024} KB แม้ลดคุณภาพ: ${key} (${Math.round(buf.length / 1024)} KB)`); continue; }
+        if (buf.length > MAX_MEDIUM_BYTES) {
+          stat.failed++;
+          console.error(`ใหญ่เกิน ${MAX_MEDIUM_BYTES / 1024} KB แม้ลดคุณภาพ: ${key} (${Math.round(buf.length / 1024)} KB)`);
+          continue;
+        }
         writeFileSync(f('out'), buf);
         await wrangler('r2', 'object', 'put', `${BUCKET}/${medKey}`, '--file', f('out'), '--content-type', 'image/webp', where);
         stat.made++;
@@ -73,7 +105,10 @@ try {
   await Promise.all(Array.from({ length: Math.max(1, Number(values.concurrency)) }, (_, i) => worker(i)));
 
   if (!values.yes) console.log(`ยังไม่มีรูปกลาง ${stat.todo} รูป · มีแล้ว ${stat.had} รูป — (dry-run) ยังไม่ได้เขียนอะไร ใส่ --yes เพื่อสร้างจริง`);
-  else console.log(`เสร็จ: สร้าง ${stat.made} · มีอยู่แล้ว ${stat.had} · เล็กกว่า ${MEDIUM_EDGE}px จึงข้าม ${stat.small} · ไม่พบรูปเต็ม ${stat.missing} · ล้มเหลว ${stat.failed}`);
+  else
+    console.log(
+      `เสร็จ: สร้าง ${stat.made} · มีอยู่แล้ว ${stat.had} · เล็กกว่า ${MEDIUM_EDGE}px จึงข้าม ${stat.small} · ไม่พบรูปเต็ม ${stat.missing} · ล้มเหลว ${stat.failed}`,
+    );
   if (stat.failed || stat.missing) exitCode = 1;
 } finally {
   rmSync(tmp, { recursive: true, force: true });

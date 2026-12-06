@@ -8,13 +8,24 @@ import { testDb } from './test-d1.ts';
 
 let t: Awaited<ReturnType<typeof testDb>>;
 const variants = async (productId: number) =>
-  (await t.d1.prepare(`SELECT id, label, size_ml, price_thb, price_confirmed, stock_qty, harvest_year_be, sort_order, hidden FROM product_variants WHERE product_id = ? ORDER BY id`).bind(productId).all<Record<string, unknown>>()).results;
+  (
+    await t.d1
+      .prepare(
+        `SELECT id, label, size_ml, price_thb, price_confirmed, stock_qty, harvest_year_be, sort_order, hidden FROM product_variants WHERE product_id = ? ORDER BY id`,
+      )
+      .bind(productId)
+      .all<Record<string, unknown>>()
+  ).results;
 
 beforeAll(async () => {
   t = await testDb();
   await t.d1.batch([
-    t.d1.prepare(`INSERT INTO products (id, slug, name, category, published) VALUES (1, 'stingless-honey', 'น้ำผึ้งชันโรงขนเงิน', 'honey', 1), (2, 'hive-box', 'รังเปล่า', 'hive_box', 1)`),
-    t.d1.prepare(`INSERT INTO product_variants (id, product_id, label, size_ml, price_thb, stock_qty, harvest_year_be, sort_order) VALUES (1, 1, 'Size เล็ก', 50, 250, 3, 2569, 1), (2, 1, 'Size ใหญ่', 120, 550, 0, 2569, 2), (3, 2, 'รังไม้สัก 2 ห้อง', NULL, 690, 5, NULL, 1)`),
+    t.d1.prepare(
+      `INSERT INTO products (id, slug, name, category, published) VALUES (1, 'stingless-honey', 'น้ำผึ้งชันโรงขนเงิน', 'honey', 1), (2, 'hive-box', 'รังเปล่า', 'hive_box', 1)`,
+    ),
+    t.d1.prepare(
+      `INSERT INTO product_variants (id, product_id, label, size_ml, price_thb, stock_qty, harvest_year_be, sort_order) VALUES (1, 1, 'Size เล็ก', 50, 250, 3, 2569, 1), (2, 1, 'Size ใหญ่', 120, 550, 0, 2569, 2), (3, 2, 'รังไม้สัก 2 ห้อง', NULL, 690, 5, NULL, 1)`,
+    ),
   ]);
 }, 60_000);
 afterAll(() => t?.close());
@@ -22,7 +33,16 @@ afterAll(() => t?.close());
 describe('เพิ่มขนาด', () => {
   it('น้ำผึ้ง 175 มล. 350 บาท: ราคายืนยันแล้ว สต็อก 0 ปีเก็บเกี่ยวตามขนาดเดิม ต่อท้ายลำดับ', async () => {
     expect((await addVariant(t.db, t.owner, { productId: 1, label: 'ขวด 175 มล.', sizeMl: 175, priceThb: 350 })).ok).toBe(true);
-    expect((await variants(1)).at(-1)).toMatchObject({ label: 'ขวด 175 มล.', size_ml: 175, price_thb: 350, price_confirmed: 1, stock_qty: 0, harvest_year_be: 2569, sort_order: 3, hidden: 0 });
+    expect((await variants(1)).at(-1)).toMatchObject({
+      label: 'ขวด 175 มล.',
+      size_ml: 175,
+      price_thb: 350,
+      price_confirmed: 1,
+      stock_qty: 0,
+      harvest_year_be: 2569,
+      sort_order: 3,
+      hidden: 0,
+    });
   });
 
   it('กดเพิ่มซ้ำ (หรือส่งพร้อมกัน) → ไม่ได้ขนาดซ้ำ', async () => {

@@ -58,7 +58,11 @@ const SESSION_MSG = 'ล็อกอินหมดอายุ — ล็อก
 /** แปลผลจากเซิร์ฟเวอร์ → ทำอะไรต่อกับรายการนี้ */
 export function outcomeOf(r: ResponseInfo): Outcome {
   let path = '';
-  try { path = new URL(r.url).pathname; } catch { /* ignore */ }
+  try {
+    path = new URL(r.url).pathname;
+  } catch {
+    /* ignore */
+  }
   // ล็อกอินหมดอายุ: middleware เด้งไปหน้าล็อกอิน (fetch ตาม redirect แล้วได้ 200)
   if (path.startsWith('/admin/login')) return { kind: 'session', message: SESSION_MSG, fix: 'login' };
   // ต้องเปลี่ยนรหัสผ่านชั่วคราวก่อน / บัญชีไม่มีสิทธิ์ — ต้องให้คนจัดการ ไม่ลองซ้ำเอง
@@ -109,7 +113,15 @@ export function afterSend(item: OutboxItem, o: Outcome, now: number): OutboxItem
 }
 
 /** ผู้ใช้กด "ส่งอีกครั้ง": เริ่มนับใหม่ */
-export const resetForRetry = (item: OutboxItem): OutboxItem => ({ ...item, status: 'pending', error: undefined, fix: undefined, slow: 0, serverErrors: 0, nextAt: undefined });
+export const resetForRetry = (item: OutboxItem): OutboxItem => ({
+  ...item,
+  status: 'pending',
+  error: undefined,
+  fix: undefined,
+  slow: 0,
+  serverErrors: 0,
+  nextAt: undefined,
+});
 
 /** ลำดับส่ง: บันทึกงานก่อนรูป (เล็กและสำคัญกว่า — รูปใหญ่ที่ส่งไม่ผ่านไม่ขวางบันทึก) แล้วตามเวลาที่บันทึก */
 export const sendOrder = <T extends Pick<OutboxItem, 'kind' | 'createdAt'>>(items: T[]): T[] =>

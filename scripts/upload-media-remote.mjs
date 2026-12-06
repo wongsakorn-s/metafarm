@@ -30,7 +30,8 @@ if (values.tree) {
   const walk = (dir, prefix) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) walk(join(dir, e.name), `${prefix}${e.name}/`);
-      else if (TYPES[extname(e.name).toLowerCase()]) jobs.push({ key: `${prefix}${e.name}`, path: join(dir, e.name), type: TYPES[extname(e.name).toLowerCase()] });
+      else if (TYPES[extname(e.name).toLowerCase()])
+        jobs.push({ key: `${prefix}${e.name}`, path: join(dir, e.name), type: TYPES[extname(e.name).toLowerCase()] });
     }
   };
   walk(values.tree, '');
@@ -49,12 +50,25 @@ if (!values.yes) {
   process.exit(0);
 }
 
-let done = 0, failed = 0, next = 0;
+let done = 0,
+  failed = 0,
+  next = 0;
 async function worker() {
   while (next < jobs.length) {
     const j = jobs[next++];
     try {
-      await run(process.execPath, [pathJoin('node_modules', 'wrangler', 'bin', 'wrangler.js'), 'r2', 'object', 'put', `${values.bucket}/${j.key}`, '--file', j.path, '--content-type', j.type, where]);
+      await run(process.execPath, [
+        pathJoin('node_modules', 'wrangler', 'bin', 'wrangler.js'),
+        'r2',
+        'object',
+        'put',
+        `${values.bucket}/${j.key}`,
+        '--file',
+        j.path,
+        '--content-type',
+        j.type,
+        where,
+      ]);
       done++;
     } catch (e) {
       failed++;

@@ -41,13 +41,17 @@ export async function saleLines(db: Db, year: number): Promise<SaleLine[]> {
 /** ค่าส่งที่เก็บจากลูกค้าในปี (ไม่นับเป็นยอดขายสินค้า) */
 export async function shipFees(db: Db, year: number): Promise<number> {
   const [from, to] = yearRange(year);
-  const [r] = await db.all<{ s: number | null }>(sql`select sum(ship_fee) as s from orders where status in ('paid', 'fulfilled') and paid_on >= ${from} and paid_on < ${to}`);
+  const [r] = await db.all<{ s: number | null }>(
+    sql`select sum(ship_fee) as s from orders where status in ('paid', 'fulfilled') and paid_on >= ${from} and paid_on < ${to}`,
+  );
   return r?.s ?? 0;
 }
 
 /** ปี (ค.ศ.) ที่มีการขาย */
 export async function paidYears(db: Db): Promise<number[]> {
-  const rows = await db.all<{ y: string }>(sql`select distinct substr(paid_on, 1, 4) as y from orders where status in ('paid', 'fulfilled') and paid_on is not null`);
+  const rows = await db.all<{ y: string }>(
+    sql`select distinct substr(paid_on, 1, 4) as y from orders where status in ('paid', 'fulfilled') and paid_on is not null`,
+  );
   return rows.map((r) => Number(r.y));
 }
 

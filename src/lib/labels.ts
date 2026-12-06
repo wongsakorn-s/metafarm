@@ -30,7 +30,8 @@ export const keepThaiWords = (s: string) => KEEP_TOGETHER.reduce((t, [w, j]) => 
 export const speciesLabel = (name: string) => name.replace(/^ชันโรง\s*/, '') || name;
 
 /** ป้ายวันที่เริ่มต้นของรัง: ซื้อมา = ได้มาเมื่อ · เพาะนางพญาเอง/แยกรัง = แยกขยายรัง · อื่น ๆ = เริ่มรังเมื่อ */
-export const acquiredLabel = (origin: string) => (origin === 'purchased' ? 'ได้มาเมื่อ' : origin === 'queen_bred' || origin === 'split' ? 'แยกขยายรัง' : 'เริ่มรังเมื่อ');
+export const acquiredLabel = (origin: string) =>
+  origin === 'purchased' ? 'ได้มาเมื่อ' : origin === 'queen_bred' || origin === 'split' ? 'แยกขยายรัง' : 'เริ่มรังเมื่อ';
 
 export const boxLabel = { metafarm: 'รัง MetaFarm', teak_2room: 'รังไม้ 2 ห้อง', log: 'รังไม้ 1 ห้อง', other: 'อื่น ๆ', unknown: '???' } as const;
 
@@ -42,7 +43,13 @@ export const eventLabel = {
   status_change: 'เปลี่ยนสถานะ',
 } as const;
 /** ไอคอนของเหตุการณ์ (ชื่อใน src/lib/icons.ts) */
-export const eventIcon = { honey_harvest: 'honey', queen_cell_taken: 'queen', brood_split: 'brood', note: 'note', status_change: 'status' } as const satisfies Record<string, IconName>;
+export const eventIcon = {
+  honey_harvest: 'honey',
+  queen_cell_taken: 'queen',
+  brood_split: 'brood',
+  note: 'note',
+  status_change: 'status',
+} as const satisfies Record<string, IconName>;
 
 export const baht = (n: number | null | undefined) => (n == null ? '???' : `${n.toLocaleString('th-TH')} บาท`);
 
@@ -52,10 +59,15 @@ export const baht = (n: number | null | undefined) => (n == null ? '???' : `${n.
  */
 export function originText(origin: string, province: string | null | undefined, farm: string): string {
   switch (origin) {
-    case 'purchased': return province ? `ซื้อมาจากจังหวัด${province}` : 'ซื้อมาจากผู้เลี้ยงภายนอก';
-    case 'queen_bred': return `เพาะนางพญาเองที่ ${farm}`;
-    case 'split': return `ขยายรังโดย ${farm}`;
-    case 'natural': return 'ขยายเองตามธรรมชาติ';
-    default: return '';
+    case 'purchased':
+      return province ? `ซื้อมาจากจังหวัด${province}` : 'ซื้อมาจากผู้เลี้ยงภายนอก';
+    case 'queen_bred':
+      return `เพาะนางพญาเองที่ ${farm}`;
+    case 'split':
+      return `ขยายรังโดย ${farm}`;
+    case 'natural':
+      return 'ขยายเองตามธรรมชาติ';
+    default:
+      return '';
   }
 }

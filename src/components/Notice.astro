@@ -35,6 +35,5 @@ const showIcon = icon && current.icon;
 ---
 
 <p role={role} class:list={['rounded-xl p-3 font-medium', current.cls, className]}>
-  {showIcon && current.icon && <Icon name={current.icon} class="inline-block size-[1.15em] align-[-0.2em]" />}{' '}
-  <slot />
+  {showIcon && current.icon && <Icon name={current.icon} class="inline-block size-[1.15em] align-[-0.2em]" />} <slot />
 </p>

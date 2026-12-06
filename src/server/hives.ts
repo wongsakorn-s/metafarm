@@ -9,7 +9,17 @@ import { CONFLICT_ERROR } from '../lib/concurrency.ts';
 import { abortIf, auditIfChanged, isGuardAbort, type Saved } from './versioned.ts';
 import type { z } from 'zod';
 import { todayBangkok } from '../lib/validation.ts';
-import type { broodSplitSchema, editHiveSchema, fillSchema, honeyHarvestSchema, newHiveSchema, noteSchema, queenCellSchema, saleSchema, statusSchema } from '../lib/validation.ts';
+import type {
+  broodSplitSchema,
+  editHiveSchema,
+  fillSchema,
+  honeyHarvestSchema,
+  newHiveSchema,
+  noteSchema,
+  queenCellSchema,
+  saleSchema,
+  statusSchema,
+} from '../lib/validation.ts';
 import { confirmUnknown, resolveUnknownNotes } from '../lib/unknown-notes.ts';
 import type { SessionUser } from './auth.ts';
 import type { Db } from './db.ts';
@@ -57,11 +67,15 @@ const lastEventSql = sql`(select max(occurred_on) from hive_events e where e.hiv
 function sortOrder(sort: HiveSort = 'new'): SQL[] {
   switch (sort) {
     // "รหัส ↓/↑" = เรียงตามรหัส (รหัสไม่ต้องเรียงตามลำดับที่เพิ่ม — นำเข้ารหัสเก่าทีหลังได้)
-    case 'old': return byCode('asc');
+    case 'old':
+      return byCode('asc');
     // ค่าว่าง (ไม่เคยบันทึก/ไม่ทราบวันที่) ไปท้ายสุด
-    case 'recent': return [sql`${lastEventSql} is null`, desc(lastEventSql), desc(hives.id)];
-    case 'acquired': return [sql`${hives.acquiredOn} is null`, desc(hives.acquiredOn), desc(hives.id)];
-    default: return byCode('desc');
+    case 'recent':
+      return [sql`${lastEventSql} is null`, desc(lastEventSql), desc(hives.id)];
+    case 'acquired':
+      return [sql`${hives.acquiredOn} is null`, desc(hives.acquiredOn), desc(hives.id)];
+    default:
+      return byCode('desc');
   }
 }
 
@@ -97,7 +111,10 @@ export async function listHives(db: Db, f: ListFilter) {
       .orderBy(...sortOrder(f.sort))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
-    db.select({ total: sql<number>`count(*)` }).from(hives).where(where),
+    db
+      .select({ total: sql<number>`count(*)` })
+      .from(hives)
+      .where(where),
   ]);
   return { rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
@@ -142,7 +159,13 @@ export async function getHiveDetail(db: Db, code: string) {
       .orderBy(desc(hiveEvents.occurredOn), desc(hiveEvents.id)),
     db.select().from(hiveMedia).where(eq(hiveMedia.hiveId, hive.id)).orderBy(asc(hiveMedia.kind), asc(hiveMedia.sortOrder), asc(hiveMedia.id)),
     db
-      .select({ code: hives.code, status: hives.status, acquiredOn: hives.acquiredOn, viaQueen: sql<boolean>`${hives.queenSourceHiveId} = ${hive.id}`, viaBrood: sql<boolean>`${hives.broodSourceHiveId} = ${hive.id}` })
+      .select({
+        code: hives.code,
+        status: hives.status,
+        acquiredOn: hives.acquiredOn,
+        viaQueen: sql<boolean>`${hives.queenSourceHiveId} = ${hive.id}`,
+        viaBrood: sql<boolean>`${hives.broodSourceHiveId} = ${hive.id}`,
+      })
       .from(hives)
       .where(or(eq(hives.queenSourceHiveId, hive.id), eq(hives.broodSourceHiveId, hive.id)))
       .orderBy(...byCode()),
@@ -158,7 +181,10 @@ export async function getHiveDetail(db: Db, code: string) {
 export async function getDashboard(db: Db) {
   const year = todayBangkok().slice(0, 4); // ปีตามเวลาไทย (Workers ใช้ UTC — ตี 0–7 วันที่ 1 ม.ค. จะยังเป็นปีเก่า)
   const [byStatus, byOrigin, [sale], recent, [honey], [incomplete]] = await Promise.all([
-    db.select({ status: hives.status, n: sql<number>`count(*)` }).from(hives).groupBy(hives.status),
+    db
+      .select({ status: hives.status, n: sql<number>`count(*)` })
+      .from(hives)
+      .groupBy(hives.status),
     db
       .select({
         origin: hives.origin,
@@ -169,7 +195,14 @@ export async function getDashboard(db: Db) {
       })
       .from(hives)
       .groupBy(hives.origin),
-    db.select({ n: sql<number>`count(*)`, soldTotal: sql<number>`coalesce((select sum(sold_price) from hives where status='sold'),0)`, avgSold: sql<number>`coalesce((select avg(sold_price) from hives where status='sold' and sold_price > 0),0)` }).from(hives).where(and(eq(hives.forSale, true), eq(hives.status, 'active'))),
+    db
+      .select({
+        n: sql<number>`count(*)`,
+        soldTotal: sql<number>`coalesce((select sum(sold_price) from hives where status='sold'),0)`,
+        avgSold: sql<number>`coalesce((select avg(sold_price) from hives where status='sold' and sold_price > 0),0)`,
+      })
+      .from(hives)
+      .where(and(eq(hives.forSale, true), eq(hives.status, 'active'))),
     db
       .select({ e: hiveEvents, code: hives.code })
       .from(hiveEvents)
@@ -180,7 +213,10 @@ export async function getDashboard(db: Db) {
       .select({ ml: sql<number>`coalesce(sum(honey_ml),0)`, g: sql<number>`coalesce(sum(propolis_g),0)`, n: sql<number>`count(*)` })
       .from(hiveEvents)
       .where(and(eq(hiveEvents.type, 'honey_harvest'), sql`${hiveEvents.occurredOn} >= ${year + '-01-01'}`)),
-    db.select({ n: sql<number>`count(*)` }).from(hives).where(hasUnknownNote),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(hives)
+      .where(hasUnknownNote),
   ]);
   return { byStatus, byOrigin, sale, recent, honey, year, incomplete: incomplete?.n ?? 0 };
 }
@@ -219,7 +255,20 @@ export async function addHoneyHarvest(db: Db, user: SessionUser, hive: Hive, d: 
   const key = idemKey(user, 'honey_harvest', d.idem);
   if (await alreadySaved(db, key)) return { ok: true };
   await db.batch([
-    db.insert(hiveEvents).values({ hiveId: hive.id, type: 'honey_harvest', occurredOn: d.occurredOn, honeyMl: d.honeyMl, propolisG: d.propolisG, pollenG: d.pollenG, note: d.note, createdBy: user.id, idempotencyKey: key }).onConflictDoNothing(),
+    db
+      .insert(hiveEvents)
+      .values({
+        hiveId: hive.id,
+        type: 'honey_harvest',
+        occurredOn: d.occurredOn,
+        honeyMl: d.honeyMl,
+        propolisG: d.propolisG,
+        pollenG: d.pollenG,
+        note: d.note,
+        createdBy: user.id,
+        idempotencyKey: key,
+      })
+      .onConflictDoNothing(),
     audit(db, user, 'event.honey_harvest', hive.id, { honeyMl: d.honeyMl, propolisG: d.propolisG, pollenG: d.pollenG }),
   ]);
   return { ok: true };
@@ -231,7 +280,19 @@ export async function addQueenCell(db: Db, user: SessionUser, hive: Hive, d: z.o
   const t = await findTarget(db, hive.id, d.targetCode);
   if (t.error) return { ok: false, error: t.error };
   await db.batch([
-    db.insert(hiveEvents).values({ hiveId: hive.id, type: 'queen_cell_taken', occurredOn: d.occurredOn, queenCells: d.queenCells, targetHiveId: t.id, note: d.note, createdBy: user.id, idempotencyKey: key }).onConflictDoNothing(),
+    db
+      .insert(hiveEvents)
+      .values({
+        hiveId: hive.id,
+        type: 'queen_cell_taken',
+        occurredOn: d.occurredOn,
+        queenCells: d.queenCells,
+        targetHiveId: t.id,
+        note: d.note,
+        createdBy: user.id,
+        idempotencyKey: key,
+      })
+      .onConflictDoNothing(),
     audit(db, user, 'event.queen_cell_taken', hive.id, { queenCells: d.queenCells, target: d.targetCode }),
   ]);
   return { ok: true };
@@ -243,7 +304,10 @@ export async function addBroodSplit(db: Db, user: SessionUser, hive: Hive, d: z.
   const t = await findTarget(db, hive.id, d.targetCode);
   if (t.error) return { ok: false, error: t.error };
   await db.batch([
-    db.insert(hiveEvents).values({ hiveId: hive.id, type: 'brood_split', occurredOn: d.occurredOn, targetHiveId: t.id, note: d.note, createdBy: user.id, idempotencyKey: key }).onConflictDoNothing(),
+    db
+      .insert(hiveEvents)
+      .values({ hiveId: hive.id, type: 'brood_split', occurredOn: d.occurredOn, targetHiveId: t.id, note: d.note, createdBy: user.id, idempotencyKey: key })
+      .onConflictDoNothing(),
     audit(db, user, 'event.brood_split', hive.id, { target: d.targetCode }),
   ]);
   return { ok: true };
@@ -253,7 +317,10 @@ export async function addNote(db: Db, user: SessionUser, hive: Hive, d: z.output
   const key = idemKey(user, 'note', d.idem);
   if (await alreadySaved(db, key)) return { ok: true };
   await db.batch([
-    db.insert(hiveEvents).values({ hiveId: hive.id, type: 'note', occurredOn: d.occurredOn, note: d.note, isPublic: d.isPublic, createdBy: user.id, idempotencyKey: key }).onConflictDoNothing(),
+    db
+      .insert(hiveEvents)
+      .values({ hiveId: hive.id, type: 'note', occurredOn: d.occurredOn, note: d.note, isPublic: d.isPublic, createdBy: user.id, idempotencyKey: key })
+      .onConflictDoNothing(),
     audit(db, user, 'event.note', hive.id),
   ]);
   return { ok: true };
@@ -274,10 +341,24 @@ export async function deleteEvent(db: Db, user: SessionUser, hive: Hive, eventId
   if (!canDeleteRecord(user, e)) return { ok: false, error: DELETE_DENIED };
   await db.batch([
     db.delete(hiveEvents).where(and(eq(hiveEvents.id, e.id), sql`not exists (select 1 from lot_sources s where s.event_id = hive_events.id)`)),
-    auditIfChanged(db, user.id, 'event.delete', 'hive', hive.id, { type: e.type, occurredOn: e.occurredOn, honeyMl: e.honeyMl, propolisG: e.propolisG, pollenG: e.pollenG, queenCells: e.queenCells, targetHiveId: e.targetHiveId, note: e.note, createdBy: e.createdBy }),
+    auditIfChanged(db, user.id, 'event.delete', 'hive', hive.id, {
+      type: e.type,
+      occurredOn: e.occurredOn,
+      honeyMl: e.honeyMl,
+      propolisG: e.propolisG,
+      pollenG: e.pollenG,
+      queenCells: e.queenCells,
+      targetHiveId: e.targetHiveId,
+      note: e.note,
+      createdBy: e.createdBy,
+    }),
   ]);
   if (!(await db.query.hiveEvents.findFirst({ where: eq(hiveEvents.id, e.id), columns: { id: true } }))) return { ok: true };
-  const [lot] = await db.select({ code: honeyLots.code }).from(lotSources).innerJoin(honeyLots, eq(honeyLots.id, lotSources.lotId)).where(eq(lotSources.eventId, e.id));
+  const [lot] = await db
+    .select({ code: honeyLots.code })
+    .from(lotSources)
+    .innerJoin(honeyLots, eq(honeyLots.id, lotSources.lotId))
+    .where(eq(lotSources.eventId, e.id));
   return { ok: false, error: `การเก็บน้ำหวานนี้อยู่ในล็อต ${lot?.code ?? ''} แล้ว — ลบล็อตนั้นก่อน (ลบได้เมื่อยังไม่บรรจุขวด)` };
 }
 
@@ -298,7 +379,19 @@ export function statusStatements(db: Db, user: SessionUser, hive: Hive, d: Statu
     // สถานะต้องยังเป็นค่าที่อ่านมาตรวจ — เดิมอ่านแล้วค่อยเขียนทับ: พนักงานบันทึก "ล่ม" ระหว่างเจ้าของกด "ชำระแล้ว"
     // → รังที่ล่มกลายเป็น "ขายแล้ว" และนับเป็นรายได้ · ตอนนี้คำขอที่ช้ากว่าย้อนกลับทั้ง batch (STATUS_RACE)
     abortIf(db, sql`coalesce((select status from hives where id = ${hiveId}), '') != ${hive.status}`),
-    db.insert(hiveEvents).values({ hiveId: hive.id, type: 'status_change', occurredOn: d.occurredOn, fromStatus: hive.status, toStatus: d.status, note: d.note ?? d.collapseReason, createdBy: user.id, idempotencyKey: key }).onConflictDoNothing(),
+    db
+      .insert(hiveEvents)
+      .values({
+        hiveId: hive.id,
+        type: 'status_change',
+        occurredOn: d.occurredOn,
+        fromStatus: hive.status,
+        toStatus: d.status,
+        note: d.note ?? d.collapseReason,
+        createdBy: user.id,
+        idempotencyKey: key,
+      })
+      .onConflictDoNothing(),
     db
       .update(hives)
       .set({
@@ -308,7 +401,13 @@ export function statusStatements(db: Db, user: SessionUser, hive: Hive, d: Statu
         soldOn: sold ? d.occurredOn : null,
         soldPrice: sold ? (d.soldPrice ?? hive.salePrice ?? null) : null,
         forSale: d.status === 'active' ? hive.forSale : false,
-        notes: resolveUnknownNotes(hive.notes, { status: d.status, queenBornOn: hive.queenBornOn, acquiredOn: hive.acquiredOn, hasQueenSource: hive.queenSourceHiveId != null, hasBroodSource: hive.broodSourceHiveId != null }),
+        notes: resolveUnknownNotes(hive.notes, {
+          status: d.status,
+          queenBornOn: hive.queenBornOn,
+          acquiredOn: hive.acquiredOn,
+          hasQueenSource: hive.queenSourceHiveId != null,
+          hasBroodSource: hive.broodSourceHiveId != null,
+        }),
         ...touch,
       })
       .where(eq(hives.id, hive.id)),
@@ -320,7 +419,12 @@ const STATUS_DENIED = 'พนักงานเปลี่ยนสถานะ
 
 /** ออเดอร์ที่รังนี้ผูกอยู่ (จองไว้ หรือขายตามออเดอร์แล้ว) — null = ไม่ได้ผูก */
 export async function hiveHold(db: Db, hiveId: number) {
-  const [r] = await db.select({ code: orders.code, status: orders.status }).from(hiveHolds).innerJoin(orders, eq(orders.id, hiveHolds.orderId)).where(eq(hiveHolds.hiveId, hiveId)).limit(1);
+  const [r] = await db
+    .select({ code: orders.code, status: orders.status })
+    .from(hiveHolds)
+    .innerJoin(orders, eq(orders.id, hiveHolds.orderId))
+    .where(eq(hiveHolds.hiveId, hiveId))
+    .limit(1);
   return r ?? null;
 }
 
@@ -391,7 +495,11 @@ export async function updateHive(db: Db, user: SessionUser, hive: Hive, d: z.out
 
   // บันทึกเฉพาะเมื่อแถวยังเป็นเวอร์ชันที่ฟอร์มเห็น (ฟอร์มเก่าที่ไม่ส่งเวอร์ชันมา = ไม่ตรวจ)
   const [updated] = await db.batch([
-    db.update(hives).set({ ...next, ...touch }).where(and(eq(hives.id, hive.id), d.version ? eq(hives.updatedAt, d.version) : undefined)).returning({ id: hives.id }),
+    db
+      .update(hives)
+      .set({ ...next, ...touch })
+      .where(and(eq(hives.id, hive.id), d.version ? eq(hives.updatedAt, d.version) : undefined))
+      .returning({ id: hives.id }),
     auditIfChanged(db, user.id, 'hive.update', 'hive', hive.id, { fields: changed, ...diff }),
   ]);
   if (updated.length === 0) return { ok: false, error: CONFLICT_ERROR, conflict: true };
@@ -423,7 +531,11 @@ export async function updateHiveSupplier(db: Db, user: SessionUser, hive: Hive, 
     const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== row[k]);
     if (changed.length) {
       const [u] = await db.batch([
-        db.update(suppliers).set({ ...next, ...touch }).where(and(eq(suppliers.id, row.id), d.supplierVersion ? eq(suppliers.updatedAt, d.supplierVersion) : undefined)).returning({ id: suppliers.id }),
+        db
+          .update(suppliers)
+          .set({ ...next, ...touch })
+          .where(and(eq(suppliers.id, row.id), d.supplierVersion ? eq(suppliers.updatedAt, d.supplierVersion) : undefined))
+          .returning({ id: suppliers.id }),
         auditIfChanged(db, user.id, 'supplier.update', 'supplier', row.id, { fields: changed }),
       ]);
       if (u.length === 0) return { ok: false, error: CONFLICT_ERROR, conflict: true };
@@ -434,7 +546,10 @@ export async function updateHiveSupplier(db: Db, user: SessionUser, hive: Hive, 
   if (d.supplierChoice === 'new') {
     if (!d.newSupplierName) return { ok: false, error: 'คู่ค้ารายใหม่: กรอกชื่อ' };
     const [made] = await db.batch([
-      db.insert(suppliers).values({ name: d.newSupplierName, phone: d.newSupplierPhone ?? null, area: d.newSupplierArea ?? null }).returning({ id: suppliers.id }),
+      db
+        .insert(suppliers)
+        .values({ name: d.newSupplierName, phone: d.newSupplierPhone ?? null, area: d.newSupplierArea ?? null })
+        .returning({ id: suppliers.id }),
     ]);
     target = made[0]!.id;
     await db.insert(auditLogs).values({ userId: user.id, action: 'supplier.create', entity: 'supplier', entityId: target, diff: { hiveCode: hive.code } });
@@ -462,10 +577,15 @@ export async function updateSale(db: Db, user: SessionUser, hive: Hive, d: z.out
   const hiveId = hive.id;
   const stmts: BatchItem<'sqlite'>[] = [
     // ตั้งขาย: รังต้องยังอยู่และไม่ถูกจองในออเดอร์ "ตอนบันทึก" (เดิมตรวจก่อน → ออเดอร์ที่สร้างพร้อมกันจองรัง แล้วรังกลับขึ้นหน้าขาย)
-    ...(d.forSale ? [abortIf(db, sql`(select status from hives where id = ${hiveId}) != 'active' or exists (select 1 from hive_holds hh where hh.hive_id = ${hiveId})`)] : []),
+    ...(d.forSale
+      ? [abortIf(db, sql`(select status from hives where id = ${hiveId}) != 'active' or exists (select 1 from hive_holds hh where hh.hive_id = ${hiveId})`)]
+      : []),
     // อีกคนเปลี่ยนการตั้งขาย/ราคาไปก่อน (ค่าที่ฟอร์มเห็นไม่ตรงค่าปัจจุบัน) → ไม่ทับ
     ...(d.seen !== undefined ? [abortIf(db, sql`(select for_sale || ':' || coalesce(sale_price, '') from hives where id = ${hiveId}) != ${d.seen}`)] : []),
-    db.update(hives).set({ forSale: d.forSale, salePrice: d.forSale ? d.salePrice : hive.salePrice, ...touch }).where(eq(hives.id, hive.id)),
+    db
+      .update(hives)
+      .set({ forSale: d.forSale, salePrice: d.forSale ? d.salePrice : hive.salePrice, ...touch })
+      .where(eq(hives.id, hive.id)),
     audit(db, user, 'hive.sale', hive.id, { forSale: d.forSale, salePrice: d.salePrice }),
   ];
   try {
@@ -482,9 +602,22 @@ export async function updateSale(db: Db, user: SessionUser, hive: Hive, d: z.out
 /** รังที่ยังไม่มีรูปสมุดพก (ค่าเริ่มต้น: เฉพาะรังที่ยังอยู่) เรียงตามเลขรัง */
 export async function listHivesWithoutPhoto(db: Db, includeAll = false) {
   return db
-    .select({ code: hives.code, status: hives.status, origin: hives.origin, originPlace: hives.originPlace, acquiredOn: hives.acquiredOn, acquiredOnPrecision: hives.acquiredOnPrecision, forSale: hives.forSale })
+    .select({
+      code: hives.code,
+      status: hives.status,
+      origin: hives.origin,
+      originPlace: hives.originPlace,
+      acquiredOn: hives.acquiredOn,
+      acquiredOnPrecision: hives.acquiredOnPrecision,
+      forSale: hives.forSale,
+    })
     .from(hives)
-    .where(and(includeAll ? undefined : eq(hives.status, 'active'), sql`not exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`))
+    .where(
+      and(
+        includeAll ? undefined : eq(hives.status, 'active'),
+        sql`not exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`,
+      ),
+    )
     .orderBy(...byCode());
 }
 
@@ -493,13 +626,21 @@ export async function countHivesWithoutPhoto(db: Db, includeAll = false): Promis
   const [row] = await db
     .select({ n: sql<number>`count(*)` })
     .from(hives)
-    .where(and(includeAll ? undefined : eq(hives.status, 'active'), sql`not exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`));
+    .where(
+      and(
+        includeAll ? undefined : eq(hives.status, 'active'),
+        sql`not exists (select 1 from hive_media m where m.hive_id = hives.id and m.kind = 'passport' and m.r2_key is not null)`,
+      ),
+    );
   return row?.n ?? 0;
 }
 
 /** จำนวนรังที่ยังมีข้อมูล ??? ค้างอยู่ */
 export async function countIncompleteHives(db: Db): Promise<number> {
-  const [row] = await db.select({ n: sql<number>`count(*)` }).from(hives).where(hasUnknownNote);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(hives)
+    .where(hasUnknownNote);
   return row?.n ?? 0;
 }
 
@@ -508,7 +649,17 @@ export async function listIncompleteHives(db: Db) {
   const queenSrc = alias(hives, 'q');
   const broodSrc = alias(hives, 'b');
   return db
-    .select({ code: hives.code, status: hives.status, origin: hives.origin, originPlace: hives.originPlace, acquiredOn: hives.acquiredOn, queenBornOn: hives.queenBornOn, notes: hives.notes, queenSource: queenSrc.code, broodSource: broodSrc.code })
+    .select({
+      code: hives.code,
+      status: hives.status,
+      origin: hives.origin,
+      originPlace: hives.originPlace,
+      acquiredOn: hives.acquiredOn,
+      queenBornOn: hives.queenBornOn,
+      notes: hives.notes,
+      queenSource: queenSrc.code,
+      broodSource: broodSrc.code,
+    })
     .from(hives)
     .leftJoin(queenSrc, eq(queenSrc.id, hives.queenSourceHiveId))
     .leftJoin(broodSrc, eq(broodSrc.id, hives.broodSourceHiveId))
@@ -551,9 +702,18 @@ export async function fillMissing(db: Db, user: SessionUser, hive: Hive, d: z.ou
     broodSourceHiveId: b.id ?? hive.broodSourceHiveId,
   };
   // คำนวณหมายเหตุ ??? จากสถานะใหม่ + ข้อมูลที่เติม (คำสั่งนี้อยู่หลังคำสั่งสถานะ จึงเป็นค่าสุดท้าย)
-  const notes = resolveUnknownNotes(hive.notes, { status, queenBornOn: next.queenBornOn, acquiredOn: next.acquiredOn, hasQueenSource: next.queenSourceHiveId != null, hasBroodSource: next.broodSourceHiveId != null });
+  const notes = resolveUnknownNotes(hive.notes, {
+    status,
+    queenBornOn: next.queenBornOn,
+    acquiredOn: next.acquiredOn,
+    hasQueenSource: next.queenSourceHiveId != null,
+    hasBroodSource: next.broodSourceHiveId != null,
+  });
   stmts.push(
-    db.update(hives).set({ ...next, notes, ...touch }).where(eq(hives.id, hive.id)),
+    db
+      .update(hives)
+      .set({ ...next, notes, ...touch })
+      .where(eq(hives.id, hive.id)),
     audit(db, user, 'hive.fill', hive.id, { fields: Object.keys(d).filter((k) => (d as Record<string, unknown>)[k] != null) }),
   );
   try {
@@ -569,7 +729,13 @@ export async function fillMissing(db: Db, user: SessionUser, hive: Hive, d: z.ou
 export async function markUnknown(db: Db, user: SessionUser, hive: Hive, topic: string): Promise<Result> {
   const notes = confirmUnknown(hive.notes, topic);
   if (notes === hive.notes) return { ok: false, error: 'ไม่พบหัวข้อนี้ในรังนี้' };
-  await db.batch([db.update(hives).set({ notes, ...touch }).where(eq(hives.id, hive.id)), audit(db, user, 'hive.confirm_unknown', hive.id, { topic })]);
+  await db.batch([
+    db
+      .update(hives)
+      .set({ notes, ...touch })
+      .where(eq(hives.id, hive.id)),
+    audit(db, user, 'hive.confirm_unknown', hive.id, { topic }),
+  ]);
   return { ok: true };
 }
 
@@ -587,18 +753,29 @@ export async function recentHiveCodes(db: Db, limit = 8): Promise<string[]> {
 /** รหัสที่เสนอให้รังใหม่: ชุดตัวอักษรของรังที่เพิ่มล่าสุด ต่อจากเลขสูงสุดของชุดนั้น (แก้เองได้เสมอ) */
 export async function nextHiveCode(db: Db): Promise<string> {
   const rows = await db.select({ code: hives.code }).from(hives).orderBy(desc(hives.id));
-  return suggestNextCode(rows[0]?.code ?? null, rows.map((r) => r.code));
+  return suggestNextCode(
+    rows[0]?.code ?? null,
+    rows.map((r) => r.code),
+  );
 }
 
 /** ชุดตัวอักษรที่มีในทะเบียน (ใช้มากก่อน) เช่น ['A', 'B'] — หน้าบันทึกด่วนให้เลือกชุดแล้วพิมพ์แค่เลข */
 export async function hivePrefixes(db: Db): Promise<string[]> {
-  const rows = await db.select({ p: sql<string>`${PREFIX}`, n: sql<number>`count(*)` }).from(hives).groupBy(PREFIX).orderBy(desc(sql`count(*)`));
+  const rows = await db
+    .select({ p: sql<string>`${PREFIX}`, n: sql<number>`count(*)` })
+    .from(hives)
+    .groupBy(PREFIX)
+    .orderBy(desc(sql`count(*)`));
   return rows.map((r) => r.p);
 }
 
 /** รังที่เลขตรงกัน ทุกชุดตัวอักษร (คนพิมพ์แค่ "12" → A12, B12) */
 export async function codesByNumber(db: Db, n: number): Promise<string[]> {
-  const rows = await db.select({ code: hives.code }).from(hives).where(sql`${NUMBER} = ${n}`).orderBy(...byCode());
+  const rows = await db
+    .select({ code: hives.code })
+    .from(hives)
+    .where(sql`${NUMBER} = ${n}`)
+    .orderBy(...byCode());
   return rows.map((r) => r.code);
 }
 
@@ -616,7 +793,10 @@ export async function createHive(db: Db, user: SessionUser, d: z.output<typeof n
   // รหัสตั้งเอง (ตรงกับป้ายบนรัง) — ถ้าเท่ากับที่ระบบเสนอไว้ ถือว่าใช้รหัสอัตโนมัติ (ชนกับคนอื่นแล้วเลื่อนให้เอง)
   const manual = d.code && d.code !== d.suggested ? d.code : null;
   const taken = async (c: string) => !!(await db.query.hives.findFirst({ where: eq(hives.code, c), columns: { id: true } }));
-  const takenError = async (c: string) => ({ ok: false as const, error: `รหัส ${c} มีในทะเบียนแล้ว (รังที่ล่ม/ขายแล้วก็ใช้ซ้ำไม่ได้ เพราะสมุดพกเดิมยังอ้างถึง) — รหัสว่างถัดไปคือ ${await nextHiveCode(db)}` });
+  const takenError = async (c: string) => ({
+    ok: false as const,
+    error: `รหัส ${c} มีในทะเบียนแล้ว (รังที่ล่ม/ขายแล้วก็ใช้ซ้ำไม่ได้ เพราะสมุดพกเดิมยังอ้างถึง) — รหัสว่างถัดไปคือ ${await nextHiveCode(db)}`,
+  });
   if (manual && (await taken(manual))) return takenError(manual);
 
   const acquiredOn = d.acquiredOn ?? null;
@@ -626,13 +806,53 @@ export async function createHive(db: Db, user: SessionUser, d: z.output<typeof n
     const id = sql`(select id from hives where code = ${code})` as unknown as number;
     const stmts: BatchItem<'sqlite'>[] = [
       db.insert(hives).values({
-        code, speciesId: 1, origin: d.origin, originPlace: d.originPlace, acquiredOn, acquiredOnPrecision: acquiredOn ? 'day' : null,
-        queenBornOn: d.queenBornOn, boxType: d.boxType, status: 'active', queenSourceHiveId: queen?.id, broodSourceHiveId: brood?.id,
-        purchasePrice: canManageFarm(user) ? d.purchasePrice : null, notes: d.notes, createKey,
+        code,
+        speciesId: 1,
+        origin: d.origin,
+        originPlace: d.originPlace,
+        acquiredOn,
+        acquiredOnPrecision: acquiredOn ? 'day' : null,
+        queenBornOn: d.queenBornOn,
+        boxType: d.boxType,
+        status: 'active',
+        queenSourceHiveId: queen?.id,
+        broodSourceHiveId: brood?.id,
+        purchasePrice: canManageFarm(user) ? d.purchasePrice : null,
+        notes: d.notes,
+        createKey,
       }),
       // บันทึกในรังแม่ให้อัตโนมัติ (วันที่ = วันที่ได้มา ถ้ามี)
-      ...(brood && acquiredOn ? [db.insert(hiveEvents).values({ hiveId: brood.id, type: 'brood_split', occurredOn: acquiredOn, targetHiveId: id, createdBy: user.id, idempotencyKey: `auto:${code}:brood` }).onConflictDoNothing()] : []),
-      ...(queen && acquiredOn ? [db.insert(hiveEvents).values({ hiveId: queen.id, type: 'queen_cell_taken', occurredOn: acquiredOn, queenCells: 1, targetHiveId: id, createdBy: user.id, idempotencyKey: `auto:${code}:queen` }).onConflictDoNothing()] : []),
+      ...(brood && acquiredOn
+        ? [
+            db
+              .insert(hiveEvents)
+              .values({
+                hiveId: brood.id,
+                type: 'brood_split',
+                occurredOn: acquiredOn,
+                targetHiveId: id,
+                createdBy: user.id,
+                idempotencyKey: `auto:${code}:brood`,
+              })
+              .onConflictDoNothing(),
+          ]
+        : []),
+      ...(queen && acquiredOn
+        ? [
+            db
+              .insert(hiveEvents)
+              .values({
+                hiveId: queen.id,
+                type: 'queen_cell_taken',
+                occurredOn: acquiredOn,
+                queenCells: 1,
+                targetHiveId: id,
+                createdBy: user.id,
+                idempotencyKey: `auto:${code}:queen`,
+              })
+              .onConflictDoNothing(),
+          ]
+        : []),
       audit(db, user, 'hive.create', id, { code, origin: d.origin, manualCode: !!manual }),
     ];
     try {

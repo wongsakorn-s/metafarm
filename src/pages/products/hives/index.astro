@@ -13,10 +13,21 @@ const items = await getSaleHives(getDb());
 Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=120');
 ---
 
-<PublicLayout title="รังสมบูรณ์ชันโรงขนเงิน" description={`รังชันโรงขนเงินพร้อมเลี้ยงจาก ${site.name} ในรังไม้สักที่ออกแบบเอง ทุกรังมีสมุดพกประวัติให้ตรวจสอบ`} active="products" lineMessage="สนใจรังสมบูรณ์ชันโรงขนเงิน">
+<PublicLayout
+  title="รังสมบูรณ์ชันโรงขนเงิน"
+  description={`รังชันโรงขนเงินพร้อมเลี้ยงจาก ${site.name} ในรังไม้สักที่ออกแบบเอง ทุกรังมีสมุดพกประวัติให้ตรวจสอบ`}
+  active="products"
+  lineMessage="สนใจรังสมบูรณ์ชันโรงขนเงิน"
+>
   <Breadcrumbs items={[{ label: 'หน้าแรก', href: '/' }, { label: 'สินค้า', href: '/products' }, { label: 'รังสมบูรณ์' }]} />
   <h1 class="text-3xl font-bold leading-snug text-palm-900">รังสมบูรณ์ชันโรงขนเงิน</h1>
-  <p class="mt-2 max-w-2xl text-muted">รังที่มีชันโรงอยู่พร้อมเลี้ยง ในรังไม้สัก 2 ห้องที่ MetaFarm ออกแบบเอง ทุกรังมี <a class="text-palm-700 underline" href="/passport">สมุดพก</a> บอกที่มา วันเกิดนางพญา และสายพันธุ์รังแม่</p>
+  <p class="mt-2 max-w-2xl text-muted">
+    รังที่มีชันโรงอยู่พร้อมเลี้ยง ในรังไม้สัก 2 ห้องที่ MetaFarm ออกแบบเอง ทุกรังมี{' '}
+    <a class="text-palm-700 underline" href="/passport">
+      สมุดพก
+    </a>{' '}
+    บอกที่มา วันเกิดนางพญา และสายพันธุ์รังแม่
+  </p>
 
   {items.length === 0 ? (
     <div class="card mt-6 text-center">
@@ -25,9 +36,19 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=120');
     </div>
   ) : (
     <>
-      <p class="mt-4 text-sm text-muted" aria-live="polite">เปิดขาย {items.length} รัง · เรียงตามราคาน้อยไปมาก</p>
-      <ul class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((h) => <li><HiveCard hive={h} /></li>)}</ul>
+      <p class="mt-4 text-sm text-muted" aria-live="polite">
+        เปิดขาย {items.length} รัง · เรียงตามราคาน้อยไปมาก
+      </p>
+      <ul class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((h) => (
+          <li>
+            <HiveCard hive={h} />
+          </li>
+        ))}
+      </ul>
     </>
   )}
-  <div class="mt-10"><HowToOrder message="สนใจรังสมบูรณ์ชันโรงขนเงิน" /></div>
+  <div class="mt-10">
+    <HowToOrder message="สนใจรังสมบูรณ์ชันโรงขนเงิน" />
+  </div>
 </PublicLayout>

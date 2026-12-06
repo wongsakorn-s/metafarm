@@ -10,7 +10,10 @@ export const HIVE_CODE_RE = /^[A-Z]{1,3}[1-9]\d{0,4}$/;
  */
 export function normalizeHiveCode(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const s = raw.trim().toUpperCase().replace(/[\s\-_.]/g, '');
+  const s = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s\-_.]/g, '');
   const m = /^([A-Z]{1,3})0*(\d{1,5})$/.exec(s);
   if (!m) return null;
   const code = `${m[1]}${Number(m[2])}`;
@@ -32,7 +35,8 @@ export function splitHiveCode(code: string): { prefix: string; num: number } {
 
 /** เรียงแบบคนอ่าน: A2 < A10 < B1 */
 export function compareHiveCodes(a: string, b: string): number {
-  const x = splitHiveCode(a), y = splitHiveCode(b);
+  const x = splitHiveCode(a),
+    y = splitHiveCode(b);
   return x.prefix === y.prefix ? x.num - y.num : x.prefix < y.prefix ? -1 : 1;
 }
 

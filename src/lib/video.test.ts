@@ -9,11 +9,21 @@ const box = (type: string, ...payload: number[][]) => {
 };
 const mvhd = (scale: number, dur: number) => box('mvhd', [0, 0, 0, 0], be(0), be(0), be(scale), be(dur), Array<number>(80).fill(0));
 const trak = (handler: 'vide' | 'soun', entry: string) =>
-  box('trak', box('mdia', box('hdlr', [0, 0, 0, 0], be(0), enc(handler), Array<number>(12).fill(0)), box('minf', box('stbl', box('stsd', [0, 0, 0, 0], be(1), box(entry, Array<number>(20).fill(0)))))));
+  box(
+    'trak',
+    box(
+      'mdia',
+      box('hdlr', [0, 0, 0, 0], be(0), enc(handler), Array<number>(12).fill(0)),
+      box('minf', box('stbl', box('stsd', [0, 0, 0, 0], be(1), box(entry, Array<number>(20).fill(0))))),
+    ),
+  );
 const ftyp = box('ftyp', enc('isom'), be(512), enc('isomiso2avc1mp41'));
 const mdat = (n: number) => box('mdat', Array<number>(n).fill(7));
 const file = (...parts: number[][]) => new Uint8Array(parts.flat());
-const reader = (f: Uint8Array): Reader => async (o, l) => f.slice(o, o + l);
+const reader =
+  (f: Uint8Array): Reader =>
+  async (o, l) =>
+    f.slice(o, o + l);
 const check = (f: Uint8Array) => checkVideo(f.length, reader(f));
 
 const gps = '+13.7563+100.5018+005.000/';

@@ -10,30 +10,58 @@ export const prerender = false;
 const db = getDb();
 const r = await getReadiness(db, await getSettings(db));
 // งานถัดไป: รายการสำคัญที่ยังไม่เสร็จก่อน ไม่มีก็รายการแรกที่ยังไม่เสร็จ
-const nextIdx = (() => { const m = r.items.findIndex((x) => !x.done && x.level === 'must'); return m >= 0 ? m : r.items.findIndex((x) => !x.done); })();
+const nextIdx = (() => {
+  const m = r.items.findIndex((x) => !x.done && x.level === 'must');
+  return m >= 0 ? m : r.items.findIndex((x) => !x.done);
+})();
 ---
 
 <AdminLayout back={{ href: '/admin/more', label: 'เมนู' }} title="เตรียมเปิดเว็บ" active="readiness">
   <section class="card mb-5" aria-labelledby="prog-h">
-    <h2 id="prog-h" class="text-lg font-semibold">ความพร้อม {r.done}/{r.total} รายการ</h2>
-    <div class="mt-2 h-3 overflow-hidden rounded-full bg-palm-50" role="progressbar" aria-valuenow={r.percent} aria-valuemin="0" aria-valuemax="100" aria-label="ความพร้อมก่อนเปิดเว็บ">
+    <h2 id="prog-h" class="text-lg font-semibold">
+      ความพร้อม {r.done}/{r.total} รายการ
+    </h2>
+    <div
+      class="mt-2 h-3 overflow-hidden rounded-full bg-palm-50"
+      role="progressbar"
+      aria-valuenow={r.percent}
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-label="ความพร้อมก่อนเปิดเว็บ"
+    >
       <div class="h-full rounded-full bg-palm-600" style={`width: ${r.percent}%`}></div>
     </div>
     <p class="mt-2 text-sm text-muted">
-      {r.done === r.total ? <strong class="text-palm-700">พร้อมแล้ว — ครบทุกรายการ เว็บพร้อมเปิดให้คนทั่วไปเข้าชม</strong> : r.mustLeft > 0 ? <>ยังเหลือ <strong class="text-danger">{r.mustLeft} รายการสำคัญ</strong> ที่ควรเสร็จก่อนเปิดเว็บให้คนทั่วไปเห็น</> : <strong class="text-palm-700">รายการสำคัญเสร็จแล้ว</strong>}
+      {r.done === r.total ? (
+        <strong class="text-palm-700">พร้อมแล้ว — ครบทุกรายการ เว็บพร้อมเปิดให้คนทั่วไปเข้าชม</strong>
+      ) : r.mustLeft > 0 ? (
+        <>
+          ยังเหลือ <strong class="text-danger">{r.mustLeft} รายการสำคัญ</strong> ที่ควรเสร็จก่อนเปิดเว็บให้คนทั่วไปเห็น
+        </>
+      ) : (
+        <strong class="text-palm-700">รายการสำคัญเสร็จแล้ว</strong>
+      )}
     </p>
   </section>
 
   <ul class="space-y-3">
     {r.items.map((it, idx) => (
       <li class:list={['card flex flex-wrap items-center gap-3', it.done && 'bg-palm-50/60']}>
-        <Icon name={it.done ? 'check' : it.level === 'must' ? 'alert' : 'pending'} class={`size-7 ${it.done ? 'text-palm-600' : it.level === 'must' ? 'text-danger' : 'text-muted'}`} label={it.done ? 'เสร็จแล้ว' : it.level === 'must' ? 'สำคัญ ยังไม่เสร็จ' : 'ยังไม่เสร็จ'} />
+        <Icon
+          name={it.done ? 'check' : it.level === 'must' ? 'alert' : 'pending'}
+          class={`size-7 ${it.done ? 'text-palm-600' : it.level === 'must' ? 'text-danger' : 'text-muted'}`}
+          label={it.done ? 'เสร็จแล้ว' : it.level === 'must' ? 'สำคัญ ยังไม่เสร็จ' : 'ยังไม่เสร็จ'}
+        />
         <div class="min-w-0 flex-1 basis-60">
-          <h3 class="font-semibold">{it.title} {it.level === 'must' && !it.done && <span class="badge bg-red-100 text-danger">สำคัญ</span>}</h3>
+          <h3 class="font-semibold">
+            {it.title} {it.level === 'must' && !it.done && <span class="badge bg-red-100 text-danger">สำคัญ</span>}
+          </h3>
           <p class="text-sm text-muted">{it.detail}</p>
         </div>
         {/* ปุ่มหลักปุ่มเดียวต่อหน้า: งานที่ควรทำก่อนที่สุด — ที่เหลือเป็นปุ่มรอง */}
-        <a class:list={[idx === nextIdx ? 'btn-primary' : 'btn-ghost']} href={it.href}>{it.done ? 'ดู/แก้ไข' : it.cta}</a>
+        <a class:list={[idx === nextIdx ? 'btn-primary' : 'btn-ghost']} href={it.href}>
+          {it.done ? 'ดู/แก้ไข' : it.cta}
+        </a>
       </li>
     ))}
   </ul>

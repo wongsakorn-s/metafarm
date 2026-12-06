@@ -3,17 +3,41 @@
 // ส่งซ้ำปลอดภัย: บันทึกงานมีคีย์ idem · รูปมีรหัสชุด batch — เซิร์ฟเวอร์ไม่บันทึกซ้ำ
 // ส่งเมื่อ: เปิดหน้า · กลับมาออนไลน์ · สลับกลับมาที่แอป · ทุก 30 วินาทีระหว่างที่ยังมีรายการ (ไม่ใช้ service worker — ทำงานเหมือนกันทั้ง Android และ iPhone)
 // บันทึกงานส่งก่อนรูป · รูปที่หมดเวลา/เซิร์ฟเวอร์ขัดข้อง เว้นระยะก่อนลองเอง (ไม่อัปโหลดซ้ำทุก 30 วินาที) — กด "ส่งตอนนี้" หรือสัญญาณกลับมา ส่งทันที
-import { afterSend, failureOf, isDue, outcomeOf, pendingSummary, recordLabel, resetForRetry, sendOrder, stopsRun, timeoutFor, type Field, type OutboxItem, type Outcome, type ResponseInfo } from './outbox-core';
+import {
+  afterSend,
+  failureOf,
+  isDue,
+  outcomeOf,
+  pendingSummary,
+  recordLabel,
+  resetForRetry,
+  sendOrder,
+  stopsRun,
+  timeoutFor,
+  type Field,
+  type OutboxItem,
+  type Outcome,
+  type ResponseInfo,
+} from './outbox-core';
 
 const DB_NAME = 'metafarm-outbox';
 const STORE = 'items';
 
 /** งานกับฐานข้อมูลในเครื่องที่ค้างนานกว่านี้ = ถือว่าล้ม (WebKit บางครั้งค้างไม่ตอบ — ปุ่มจะได้ไม่ค้าง "กำลังบันทึก…") */
 const IDB_TIMEOUT = 8_000;
-const within = <T,>(p: Promise<T>, what: string): Promise<T> =>
+const within = <T>(p: Promise<T>, what: string): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error(`IndexedDB ${what}: ไม่ตอบใน ${IDB_TIMEOUT / 1000} วินาที`)), IDB_TIMEOUT);
-    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
   });
 
 // เปิดฐานข้อมูลครั้งเดียวแล้วใช้ซ้ำ (WebKit/iPhone ค้างเมื่อเปิด-ปิดการเชื่อมต่อถี่ ๆ)
@@ -27,13 +51,19 @@ function openDb(): Promise<IDBDatabase> {
         const db = req.result;
         // ปิดเอง (เช่นเบราว์เซอร์ล้างข้อมูล) → เปิดใหม่ครั้งหน้า
         db.onclose = () => (dbPromise = null);
-        db.onversionchange = () => { db.close(); dbPromise = null; };
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
         resolve(db);
       };
       req.onerror = () => reject(req.error);
     }),
     'open',
-  ).catch((e: unknown) => { dbPromise = null; throw e; });
+  ).catch((e: unknown) => {
+    dbPromise = null;
+    throw e;
+  });
   return dbPromise;
 }
 /** ทิ้งการเชื่อมต่อเดิม (เปิดใหม่ครั้งหน้า) */
@@ -68,7 +98,9 @@ const save = (item: OutboxItem) => run('readwrite', (s) => s.put(item));
 const saveIfExists = (item: OutboxItem) =>
   run('readwrite', (s) => {
     const r = s.get(item.id);
-    r.onsuccess = () => { if (r.result) s.put(item); };
+    r.onsuccess = () => {
+      if (r.result) s.put(item);
+    };
     return r;
   });
 export const removeItem = (id: string) => run('readwrite', (s) => s.delete(id)).then(notify);
@@ -87,7 +119,9 @@ export async function fieldsOf(fd: FormData): Promise<Field[]> {
 }
 function formDataOf(fields: Field[]): FormData {
   const fd = new FormData();
-  for (const f of fields) if (f.length === 4) fd.append(f[0], new Blob([f[1]], { type: f[3] }), f[2]); else fd.append(f[0], f[1]);
+  for (const f of fields)
+    if (f.length === 4) fd.append(f[0], new Blob([f[1]], { type: f[3] }), f[2]);
+    else fd.append(f[0], f[1]);
   return fd;
 }
 
@@ -95,14 +129,30 @@ function formDataOf(fields: Field[]): FormData {
 async function send(item: OutboxItem): Promise<Outcome> {
   const ctrl = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutFor(item.kind, item.bytes));
+  const timer = setTimeout(
+    () => {
+      timedOut = true;
+      ctrl.abort();
+    },
+    timeoutFor(item.kind, item.bytes),
+  );
   const started = Date.now();
   try {
-    const res = await fetch(item.url, { method: 'POST', body: formDataOf(item.fields), credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: ctrl.signal });
+    const res = await fetch(item.url, {
+      method: 'POST',
+      body: formDataOf(item.fields),
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal: ctrl.signal,
+    });
     let json: ResponseInfo['json'] = null;
     let broken = false;
     if ((res.headers.get('content-type') ?? '').includes('application/json')) {
-      try { json = (await res.json()) as ResponseInfo['json']; } catch { broken = true; } // คำตอบขาดกลางทาง
+      try {
+        json = (await res.json()) as ResponseInfo['json'];
+      } catch {
+        broken = true;
+      } // คำตอบขาดกลางทาง
     }
     return outcomeOf({ status: res.status, url: res.url, json, broken });
   } catch (e) {
@@ -114,8 +164,7 @@ async function send(item: OutboxItem): Promise<Outcome> {
 
 /** กันส่งรายการเดียวกันพร้อมกัน (หลายแท็บ / กดส่งระหว่างที่ส่งเบื้องหลัง) — ซ้ำก็ไม่เสียหายแต่เปลืองเน็ต */
 const inFlight = new Set<string>();
-const withLock = <T,>(fn: () => Promise<T>): Promise<T> =>
-  navigator.locks ? (navigator.locks.request('metafarm-outbox', fn) as Promise<T>) : fn();
+const withLock = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('metafarm-outbox', fn) as Promise<T>) : fn());
 
 async function apply(item: OutboxItem, o: Outcome): Promise<void> {
   const next = afterSend(item, o, Date.now());
@@ -130,7 +179,15 @@ async function apply(item: OutboxItem, o: Outcome): Promise<void> {
  */
 export async function sendOrQueue(input: Omit<OutboxItem, 'id' | 'userId' | 'userName' | 'createdAt' | 'status' | 'attempts'>): Promise<Outcome> {
   const me = currentUser();
-  const item: OutboxItem = { ...input, id: crypto.randomUUID(), userId: me.id, userName: me.name, createdAt: new Date().toISOString(), status: 'pending', attempts: 0 };
+  const item: OutboxItem = {
+    ...input,
+    id: crypto.randomUUID(),
+    userId: me.id,
+    userName: me.name,
+    createdAt: new Date().toISOString(),
+    status: 'pending',
+    attempts: 0,
+  };
   try {
     await save(item);
   } catch {
@@ -168,7 +225,10 @@ async function flushOnce(force: boolean): Promise<boolean> {
         try {
           const o = await send(item);
           await apply(item, o);
-          if (stopsRun(o)) { stopped = true; break; }
+          if (stopsRun(o)) {
+            stopped = true;
+            break;
+          }
         } finally {
           inFlight.delete(item.id);
         }
@@ -261,10 +321,12 @@ export function toast(message: string): void {
   el.textContent = message;
   el.classList.remove('opacity-0');
   clearTimeout(Number(el.dataset.timer));
-  el.dataset.timer = String(setTimeout(() => {
-    el.classList.add('opacity-0');
-    el.textContent = '';
-  }, 6000));
+  el.dataset.timer = String(
+    setTimeout(() => {
+      el.classList.add('opacity-0');
+      el.textContent = '';
+    }, 6000),
+  );
 }
 
 export const UNSAVED_MSG = 'ยังไม่ได้บันทึก — สัญญาณไม่ดี และเครื่องนี้เก็บไว้ให้ไม่ได้ (ที่เก็บเต็ม หรือเปิดเบราว์เซอร์แบบส่วนตัวอยู่) ข้อมูลยังอยู่ในหน้านี้ ลองกดบันทึกอีกครั้งเมื่อสัญญาณดีขึ้น';
@@ -299,12 +361,21 @@ function bindForm(form: HTMLFormElement): void {
     if (!('indexedDB' in window) || form.dataset.outboxNative) return;
     e.preventDefault();
     const buttons = [...form.querySelectorAll<HTMLButtonElement>('button[type=submit], button:not([type])')];
-    const restore = () => buttons.forEach((b) => { b.disabled = false; b.textContent = b.dataset.label ?? b.textContent; delete b.dataset.label; });
+    const restore = () =>
+      buttons.forEach((b) => {
+        b.disabled = false;
+        b.textContent = b.dataset.label ?? b.textContent;
+        delete b.dataset.label;
+      });
     let o: Outcome;
     let fields: Field[];
     try {
       fields = await fieldsOf(new FormData(form, e.submitter));
-      buttons.forEach((b) => { b.dataset.label ??= b.textContent ?? ''; b.disabled = true; b.textContent = 'กำลังบันทึก…'; });
+      buttons.forEach((b) => {
+        b.dataset.label ??= b.textContent ?? '';
+        b.disabled = true;
+        b.textContent = 'กำลังบันทึก…';
+      });
       o = await sendOrQueue({ kind: 'record', url: form.action || location.href, fields, label: recordLabel(form.dataset.outbox || 'บันทึก', fields), bytes: 0 });
     } catch {
       // ผิดพลาดในเครื่อง (อ่านฟอร์ม/ฐานข้อมูลในเครื่อง) — ปุ่มไม่ค้าง ข้อมูลยังอยู่ในฟอร์ม
@@ -331,7 +402,10 @@ function bindForm(form: HTMLFormElement): void {
     }
     // เก็บไว้ในเครื่อง: ล้างช่องที่กรอก (คงวันที่) + คีย์ใหม่ สำหรับรายการถัดไป
     restore();
-    for (const el of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=hidden]):not([type=date]):not([type=checkbox]):not([type=radio]), textarea')) el.value = el.name === 'queenCells' ? '1' : '';
+    for (const el of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      'input:not([type=hidden]):not([type=date]):not([type=checkbox]):not([type=radio]), textarea',
+    ))
+      el.value = el.name === 'queenCells' ? '1' : '';
     const idem = form.querySelector<HTMLInputElement>('input[name=idem]');
     if (idem) idem.value = crypto.randomUUID();
     formNote(form, o.kind === 'session' ? SESSION_QUEUED_MSG : QUEUED_MSG);
@@ -345,7 +419,9 @@ export function init(): void {
   document.body.dataset.outboxReady = '1'; // ใช้ใน check:offline (รอให้สคริปต์พร้อมก่อนตัดเน็ต)
   // สัญญาณเพิ่งกลับมา → ส่งทันทีไม่รอเว้นระยะ · สลับกลับมาที่แอป/ทุก 30 วินาที → ตามระยะ
   window.addEventListener('online', () => void flush(true));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void flush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void flush();
+  });
   // กลับมาหน้าเดิมด้วยปุ่มย้อนกลับ (หน้าในหน่วยความจำ): ฟอร์มที่เคยส่งแบบปกติ กลับมาใช้คิวรอส่ง
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) document.querySelectorAll<HTMLFormElement>('form[data-outbox-native]').forEach((f) => delete f.dataset.outboxNative);

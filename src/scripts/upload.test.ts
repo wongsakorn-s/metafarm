@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { checkResult, classifyResponse, describeUploadError, UploadError, uploadTimeoutMs } from './upload.ts';
 
-const res = (o: Partial<{ ok: boolean; redirected: boolean; status: number; url: string }>) => ({ ok: true, redirected: false, status: 200, url: 'http://x/admin/photos', ...o });
+const res = (o: Partial<{ ok: boolean; redirected: boolean; status: number; url: string }>) => ({
+  ok: true,
+  redirected: false,
+  status: 200,
+  url: 'http://x/admin/photos',
+  ...o,
+});
 
 describe('classifyResponse', () => {
   it('สำเร็จปกติ และสำเร็จหลังถูก redirect ไปหน้ารัง/คิว', () => {
@@ -22,7 +28,13 @@ describe('classifyResponse', () => {
 
 describe('describeUploadError', () => {
   it('ข้อความภาษาไทยที่ไม่มีศัพท์เทคนิค และบอกว่ารูปยังไม่ถูกบันทึก', () => {
-    for (const e of [new UploadError('network'), new UploadError('session'), new UploadError('server', 502), new TypeError('Failed to fetch'), new Error('Load failed')]) {
+    for (const e of [
+      new UploadError('network'),
+      new UploadError('session'),
+      new UploadError('server', 502),
+      new TypeError('Failed to fetch'),
+      new Error('Load failed'),
+    ]) {
       const m = describeUploadError(e);
       expect(m).toMatch(/[฀-๿]/);
       expect(m).not.toMatch(/fetch|TypeError|Load failed|undefined/i);
@@ -50,7 +62,11 @@ describe('ผลอัปโหลดจากเซิร์ฟเวอร์ 
   });
   it('ข้ามทุกไฟล์ (เช่นช่องรูปเต็ม) ห้ามนับว่าสำเร็จ และบอกเหตุผลจากเซิร์ฟเวอร์', () => {
     let caught: unknown;
-    try { checkResult({ ok: false, message: 'ข้าม 1 ไฟล์ (IMG_1.heic: ไม่ใช่รูป JPEG/PNG/WebP)' }); } catch (e) { caught = e; }
+    try {
+      checkResult({ ok: false, message: 'ข้าม 1 ไฟล์ (IMG_1.heic: ไม่ใช่รูป JPEG/PNG/WebP)' });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(UploadError);
     expect((caught as UploadError).kind).toBe('rejected');
     expect(describeUploadError(caught)).toContain('ไม่ใช่รูป JPEG/PNG/WebP');

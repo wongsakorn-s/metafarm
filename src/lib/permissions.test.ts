@@ -1,11 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { canDeleteRecord, canManageFarm, canManageUsers, managerOnlyPath, maskOrderCodes, ownerOnlyPath, passwordChangeAllowed, pathAllowed, statusTargets } from './permissions.ts';
+import {
+  canDeleteRecord,
+  canManageFarm,
+  canManageUsers,
+  managerOnlyPath,
+  maskOrderCodes,
+  ownerOnlyPath,
+  passwordChangeAllowed,
+  pathAllowed,
+  statusTargets,
+} from './permissions.ts';
 import { passwordProblem, tempPassword } from './auth/password.ts';
 
 describe('pathAllowed (เจ้าของ / แอดมิน / พนักงาน)', () => {
-  const owner = { role: 'owner' }, admin = { role: 'admin' }, staff = { role: 'staff' };
+  const owner = { role: 'owner' },
+    admin = { role: 'admin' },
+    staff = { role: 'staff' };
   it('หมวดขาย ตั้งค่า = เจ้าของและแอดมิน', () => {
-    for (const p of ['/admin/orders', '/admin/orders/new', '/admin/orders/S2569-001', '/admin/customers/3', '/admin/products', '/admin/reports', '/admin/reports/export/orders.csv', '/admin/settings', '/admin/settings/home', '/admin/settings/video', '/admin/readiness', '/admin/gallery', '/admin/Orders']) {
+    for (const p of [
+      '/admin/orders',
+      '/admin/orders/new',
+      '/admin/orders/S2569-001',
+      '/admin/customers/3',
+      '/admin/products',
+      '/admin/reports',
+      '/admin/reports/export/orders.csv',
+      '/admin/settings',
+      '/admin/settings/home',
+      '/admin/settings/video',
+      '/admin/readiness',
+      '/admin/gallery',
+      '/admin/Orders',
+    ]) {
       expect([pathAllowed(owner, p), pathAllowed(admin, p), pathAllowed(staff, p)], p).toEqual([true, true, false]);
     }
   });
@@ -16,7 +42,23 @@ describe('pathAllowed (เจ้าของ / แอดมิน / พนัก
     }
   });
   it('งานรัง ล็อต ผลผลิต บัญชีตัวเอง = ทุกบทบาทเข้าได้', () => {
-    for (const p of ['/admin', '/admin/hives', '/admin/hives/A12', '/admin/hives/A12/edit', '/admin/hives/new', '/admin/lots', '/admin/lots/H2569-10-1/labels', '/admin/production', '/admin/quick', '/admin/photos', '/admin/todo', '/admin/more', '/admin/account', '/admin/ordersx', '/admin/usersettings']) {
+    for (const p of [
+      '/admin',
+      '/admin/hives',
+      '/admin/hives/A12',
+      '/admin/hives/A12/edit',
+      '/admin/hives/new',
+      '/admin/lots',
+      '/admin/lots/H2569-10-1/labels',
+      '/admin/production',
+      '/admin/quick',
+      '/admin/photos',
+      '/admin/todo',
+      '/admin/more',
+      '/admin/account',
+      '/admin/ordersx',
+      '/admin/usersettings',
+    ]) {
       expect(managerOnlyPath(p) || ownerOnlyPath(p), p).toBe(false);
       expect(pathAllowed(staff, p), p).toBe(true);
     }

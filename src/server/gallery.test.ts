@@ -1,23 +1,94 @@
 // Gallery บน D1 + R2 ชั่วคราว: อัปโหลดลบ GPS · ส่งซ้ำไม่บันทึกซ้ำ · ลบแล้วรูปหายจากเว็บและ R2 · หน้าสาธารณะเห็นเฉพาะคอลัมน์ที่อนุญาต
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GALLERY_MAX_PER_CATEGORY } from '../lib/gallery.ts';
-import { attachGalleryVideo, deleteGalleryPhoto, listGalleryAdmin, moveGalleryPhoto, reorderGalleryPhotos, updateGalleryCaption, uploadGalleryPhotos } from './gallery.ts';
+import {
+  attachGalleryVideo,
+  deleteGalleryPhoto,
+  listGalleryAdmin,
+  moveGalleryPhoto,
+  reorderGalleryPhotos,
+  updateGalleryCaption,
+  uploadGalleryPhotos,
+} from './gallery.ts';
 import { getGallery, isPublicMediaKey, isPublicVideoKey } from './public.ts';
 import { testDb } from './test-d1.ts';
 
 let t: Awaited<ReturnType<typeof testDb>>;
-beforeAll(async () => { t = await testDb(); }, 60_000);
+beforeAll(async () => {
+  t = await testDb();
+}, 60_000);
 afterAll(() => t?.close());
 
 const txt = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const seg = (marker: number, payload: number[]) => [0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload];
-const exif = [...txt('Exif\0\0II'), 42, 0, 8, 0, 0, 0, 2, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0, ...txt('GPS 12.95N 101.14E')];
-const jpeg = new Uint8Array([0xff, 0xd8, ...seg(0xe1, exif), ...seg(0xdb, [0, ...Array<number>(64).fill(3)]), 0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x55, 0xff, 0xd9]);
+const exif = [
+  ...txt('Exif\0\0II'),
+  42,
+  0,
+  8,
+  0,
+  0,
+  0,
+  2,
+  0,
+  0x12,
+  0x01,
+  3,
+  0,
+  1,
+  0,
+  0,
+  0,
+  6,
+  0,
+  0,
+  0,
+  0x25,
+  0x88,
+  4,
+  0,
+  1,
+  0,
+  0,
+  0,
+  38,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  ...txt('GPS 12.95N 101.14E'),
+];
+const jpeg = new Uint8Array([
+  0xff,
+  0xd8,
+  ...seg(0xe1, exif),
+  ...seg(0xdb, [0, ...Array<number>(64).fill(3)]),
+  0xff,
+  0xda,
+  0,
+  8,
+  1,
+  1,
+  0,
+  0,
+  0x3f,
+  0,
+  0x55,
+  0xff,
+  0xd9,
+]);
 const photo = (name = 'delivery.jpg') => new File([jpeg], name, { type: 'image/jpeg' });
 
 describe('อัปโหลด', () => {
   it('ลบพิกัด GPS ทั้งรูปเต็มและรูปย่อ · คำบรรยายติดทุกรูป · เปิดบนเว็บได้', async () => {
-    const r = await uploadGalleryPhotos(t.db, t.media, t.owner, 'hive_delivery', [photo(), photo()], { thumbs: [photo('t.jpg')], mediums: [photo('m.jpg'), photo('m2.jpg')], caption: 'ส่งมอบรังที่ชลบุรี' });
+    const r = await uploadGalleryPhotos(t.db, t.media, t.owner, 'hive_delivery', [photo(), photo()], {
+      thumbs: [photo('t.jpg')],
+      mediums: [photo('m.jpg'), photo('m2.jpg')],
+      caption: 'ส่งมอบรังที่ชลบุรี',
+    });
     expect(r).toMatchObject({ added: 2, skipped: [] });
     const rows = (await listGalleryAdmin(t.db)).filter((x) => x.category === 'hive_delivery');
     expect(rows.map((x) => x.caption)).toEqual(['ส่งมอบรังที่ชลบุรี', 'ส่งมอบรังที่ชลบุรี']);
@@ -57,7 +128,6 @@ describe('หน้าสาธารณะ + แก้/ลบ', () => {
     const farm = all.filter((p) => p.category === 'farm');
     expect(farm[0]!.key).toBe(`gallery/farm/fill-${GALLERY_MAX_PER_CATEGORY - 1}.jpg`);
   });
-
 
   it('อัปโหลดวิดีโอแกลเลอรี · แสดงบนเว็บ · ลบแล้ววิดีโอและภาพปกหายจาก R2', async () => {
     const videoKey = 'videos/gallery/11111111-1111-1111-1111-111111111111.mp4';
@@ -100,7 +170,9 @@ describe('หน้าสาธารณะ + แก้/ลบ', () => {
 describe('เรียงลำดับรูป', () => {
   const order = async (cat: string) => (await listGalleryAdmin(t.db)).filter((x) => x.category === cat && x.caption).map((x) => x.caption);
   const idOf = async (cat: string, cap: string) => (await listGalleryAdmin(t.db)).find((x) => x.category === cat && x.caption === cap)!.id;
-  const addAll = async (cat: 'woodshop', caps: string[]) => { for (const c of caps) await uploadGalleryPhotos(t.db, t.media, t.owner, cat, [photo()], { caption: c }); };
+  const addAll = async (cat: 'woodshop', caps: string[]) => {
+    for (const c of caps) await uploadGalleryPhotos(t.db, t.media, t.owner, cat, [photo()], { caption: c });
+  };
 
   it('รูปใหม่ขึ้นบนสุด · เลื่อนขึ้น/ลง/ไปบนสุดได้ · หน้าสาธารณะเรียงตามเดียวกัน', async () => {
     await addAll('woodshop', ['A', 'B', 'C', 'D']);
@@ -139,7 +211,9 @@ describe('ลากวางเรียงทั้งหมวด (reorderGall
   const cat = 'honey_delivery' as const;
   const capOrder = async () => (await listGalleryAdmin(t.db)).filter((x) => x.category === cat).map((x) => x.caption);
   const idOf = async (cap: string) => (await listGalleryAdmin(t.db)).find((x) => x.category === cat && x.caption === cap)!.id;
-  const add = async (c: string) => { await uploadGalleryPhotos(t.db, t.media, t.owner, cat, [photo()], { caption: c }); };
+  const add = async (c: string) => {
+    await uploadGalleryPhotos(t.db, t.media, t.owner, cat, [photo()], { caption: c });
+  };
 
   it('ลำดับใหม่ที่ส่งมาถูกใช้ทั้งหมวด · หน้าสาธารณะเรียงตามเดียวกัน', async () => {
     for (const c of ['P', 'Q', 'R', 'S']) await add(c); // บนสุด: S R Q P
@@ -151,7 +225,10 @@ describe('ลากวางเรียงทั้งหมวด (reorderGall
   });
 
   it('รูปที่ไม่อยู่ในรายการ (อัปโหลดเข้ามาระหว่างจัด) ขึ้นบนสุด · id หมวดอื่น/ที่ไม่มีอยู่ถูกข้าม', async () => {
-    const ids = (await listGalleryAdmin(t.db)).filter((x) => x.category === cat).map((x) => x.id).reverse(); // ลำดับกลับด้าน: Q S R P
+    const ids = (await listGalleryAdmin(t.db))
+      .filter((x) => x.category === cat)
+      .map((x) => x.id)
+      .reverse(); // ลำดับกลับด้าน: Q S R P
     const foreign = (await listGalleryAdmin(t.db)).find((x) => x.category !== cat)!.id;
     await add('NEW'); // เข้ามาหลังจากหน้าเว็บโหลดรายการไปแล้ว
     expect((await reorderGalleryPhotos(t.db, t.owner, cat, [foreign, 999999, ...ids])).ok).toBe(true);
@@ -172,7 +249,15 @@ describe('ลากวางเรียงทั้งหมวด (reorderGall
 
   it('จัดลำดับพร้อมกัน 2 เครื่อง → ได้ลำดับสมบูรณ์ ไม่มีเลขซ้ำ', async () => {
     const ids = (await listGalleryAdmin(t.db)).filter((x) => x.category === cat).map((x) => x.id);
-    await Promise.all([reorderGalleryPhotos(t.db, t.owner, cat, [...ids].reverse()), reorderGalleryPhotos(t.db, t.owner, cat, [...ids].sort(() => 0.5 - Math.random()))]);
+    await Promise.all([
+      reorderGalleryPhotos(t.db, t.owner, cat, [...ids].reverse()),
+      reorderGalleryPhotos(
+        t.db,
+        t.owner,
+        cat,
+        [...ids].sort(() => 0.5 - Math.random()),
+      ),
+    ]);
     const rows = (await listGalleryAdmin(t.db)).filter((x) => x.category === cat);
     expect(new Set(rows.map((x) => x.sortOrder)).size).toBe(rows.length);
     expect(rows.map((x) => x.sortOrder).sort((a, b) => b - a)).toEqual(rows.map((_, i) => rows.length - i));

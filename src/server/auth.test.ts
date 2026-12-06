@@ -20,7 +20,10 @@ afterAll(() => t?.close());
 async function user() {
   const n = ++seq;
   const email = `u${n}@metafarm.local`;
-  const r = await t.d1.prepare(`INSERT INTO users (email, name, password_hash, role, active) VALUES (?, ?, ?, 'staff', 1) RETURNING id`).bind(email, `ผู้ใช้ ${n}`, hash).first<{ id: number }>();
+  const r = await t.d1
+    .prepare(`INSERT INTO users (email, name, password_hash, role, active) VALUES (?, ?, ?, 'staff', 1) RETURNING id`)
+    .bind(email, `ผู้ใช้ ${n}`, hash)
+    .first<{ id: number }>();
   return { email, id: r!.id, n };
 }
 const failures = async (email: string) => (await emailFailures(t.db, [email])).get(email)!.n;
@@ -67,7 +70,11 @@ describe('login', () => {
 
 describe('changePassword', () => {
   const tries = (u: { id: number; email: string }, current: string) =>
-    changePassword(t.db, { id: u.id, email: u.email, name: 'x', role: 'staff', mustChangePassword: false }, undefined, { current, next: 'a-brand-new-password', confirm: 'a-brand-new-password' });
+    changePassword(t.db, { id: u.id, email: u.email, name: 'x', role: 'staff', mustChangePassword: false }, undefined, {
+      current,
+      next: 'a-brand-new-password',
+      confirm: 'a-brand-new-password',
+    });
 
   it('เดารหัสเดิมผิดพร้อมกัน 12 คำขอ → ตรวจได้ไม่เกิน 5 ครั้ง แล้วรหัสถูกก็ต้องรอ', async () => {
     const u = await user();

@@ -21,7 +21,29 @@ export const shortLabel: Record<Channel, string> = { line: 'LINE', messenger: 'F
 export const secondaryName = (ch: Channel, intent: Intent = 'ask') => `${shortLabel[ch]} · ${actionLabel(ch, intent)}`;
 
 // path ของ facebook.com ที่ไม่ใช่ชื่อเพจ/โปรไฟล์ (แปลงเป็น m.me ไม่ได้)
-const NOT_A_NAME = new Set(['profile.php', 'people', 'pages', 'pg', 'groups', 'share', 'sharer', 'sharer.php', 'events', 'watch', 'marketplace', 'messages', 'login', 'home.php', 'permalink.php', 'story.php', 'photo', 'photo.php', 'reel', 'reels', 'hashtag']);
+const NOT_A_NAME = new Set([
+  'profile.php',
+  'people',
+  'pages',
+  'pg',
+  'groups',
+  'share',
+  'sharer',
+  'sharer.php',
+  'events',
+  'watch',
+  'marketplace',
+  'messages',
+  'login',
+  'home.php',
+  'permalink.php',
+  'story.php',
+  'photo',
+  'photo.php',
+  'reel',
+  'reels',
+  'hashtag',
+]);
 
 /**
  * ลิงก์ m.me ของเพจหรือโปรไฟล์ส่วนตัว — ใช้ลิงก์ Messenger ที่ใส่เองก่อน ไม่งั้นแปลงจากลิงก์ Facebook:
@@ -35,7 +57,11 @@ export function messengerBase(c: Pick<ContactSettings, 'facebookUrl' | 'messenge
   const raw = c.facebookUrl.trim();
   if (!raw) return null;
   let u: URL;
-  try { u = new URL(raw); } catch { return null; }
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
   const host = u.hostname.toLowerCase().replace(/^(www|m|web|mbasic)\./, '');
   if (!['facebook.com', 'fb.com', 'fb.me'].includes(host)) return null;
   const parts = u.pathname.split('/').filter(Boolean);
@@ -75,7 +101,5 @@ export function contactActions(c: ContactSettings, message?: string): ContactAct
     phone: telHref(c.phone),
   };
   const order = [c.primary, ...CHANNELS.filter((x) => x !== c.primary)];
-  return order
-    .filter((ch) => href[ch])
-    .map((channel, i) => ({ channel, href: href[channel]!, message, primary: i === 0 }));
+  return order.filter((ch) => href[ch]).map((channel, i) => ({ channel, href: href[channel]!, message, primary: i === 0 }));
 }

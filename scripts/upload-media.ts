@@ -9,21 +9,34 @@ import { parseArgs } from 'node:util';
 import { getPlatformProxy } from 'wrangler';
 
 const { values } = parseArgs({
-  options: { force: { type: 'boolean', default: false }, prune: { type: 'boolean', default: false }, dir: { type: 'string', default: 'private/import/photos' } },
+  options: {
+    force: { type: 'boolean', default: false },
+    prune: { type: 'boolean', default: false },
+    dir: { type: 'string', default: 'private/import/photos' },
+  },
 });
 const TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 
 const { env, dispose } = await getPlatformProxy<{ MEDIA: R2Bucket }>();
-let put = 0, skipped = 0, bad = 0, pruned = 0;
+let put = 0,
+  skipped = 0,
+  bad = 0,
+  pruned = 0;
 try {
   const wanted = new Set<string>();
   for (const file of readdirSync(values.dir)) {
     const type = TYPES[extname(file).toLowerCase()];
     const m = /^([A-Z]{1,3}\d+)-\d+\./.exec(file);
-    if (!type || !m) { bad++; continue; }
+    if (!type || !m) {
+      bad++;
+      continue;
+    }
     const key = `hives/${m[1]}/${file}`;
     wanted.add(key);
-    if (!values.force && (await env.MEDIA.head(key))) { skipped++; continue; }
+    if (!values.force && (await env.MEDIA.head(key))) {
+      skipped++;
+      continue;
+    }
     await env.MEDIA.put(key, readFileSync(join(values.dir, file)), { httpMetadata: { contentType: type } });
     put++;
   }
@@ -32,7 +45,11 @@ try {
     let cursor: string | undefined;
     do {
       const page = await env.MEDIA.list({ prefix: 'hives/', cursor });
-      for (const o of page.objects) if (!wanted.has(o.key)) { await env.MEDIA.delete(o.key); pruned++; }
+      for (const o of page.objects)
+        if (!wanted.has(o.key)) {
+          await env.MEDIA.delete(o.key);
+          pruned++;
+        }
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
   }

@@ -16,7 +16,13 @@ const audit = (db: Db, by: SessionUser, action: string, userId: number | null, d
 
 export const newStaffSchema = z.object({
   name: z.preprocess((v) => (typeof v === 'string' ? v.trim() : v), z.string('กรอกชื่อ').min(1, 'กรอกชื่อ').max(60, 'ยาวเกิน 60 ตัวอักษร')),
-  email: z.preprocess((v) => (typeof v === 'string' ? v.trim().toLowerCase() : v), z.string('กรอกอีเมล').regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'อีเมลไม่ถูกต้อง').max(120)),
+  email: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z
+      .string('กรอกอีเมล')
+      .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'อีเมลไม่ถูกต้อง')
+      .max(120),
+  ),
   idem: z.string().max(80).optional(),
   /** บทบาทของบัญชีใหม่: พนักงาน หรือ แอดมิน (เจ้าของ: เพิ่มเป็นแอดมินก่อนแล้วเปลี่ยนบทบาท) */
   role: z.preprocess((v) => v || 'staff', z.enum(['staff', 'admin'])),
@@ -32,7 +38,13 @@ export const renameSchema = z.object({
 export async function listUsers(db: Db) {
   return db
     .select({
-      id: users.id, email: users.email, name: users.name, role: users.role, active: users.active, mustChangePassword: users.mustChangePassword, createdAt: users.createdAt,
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      active: users.active,
+      mustChangePassword: users.mustChangePassword,
+      createdAt: users.createdAt,
       lastLogin: sql<string | null>`(select max(s.created_at) from sessions s where s.user_id = users.id)`,
     })
     .from(users)
@@ -58,7 +70,10 @@ export async function changeRole(db: Db, by: SessionUser, d: z.output<typeof rol
   if ('error' in t) return { ok: false, error: t.error! };
   if (t.user.role === d.role) return { ok: true };
   await db.batch([
-    db.update(users).set({ role: d.role, ...touch }).where(eq(users.id, d.userId)),
+    db
+      .update(users)
+      .set({ role: d.role, ...touch })
+      .where(eq(users.id, d.userId)),
     db.delete(sessions).where(eq(sessions.userId, d.userId)),
     audit(db, by, 'user.role', d.userId, { from: t.user.role, to: d.role }),
   ]);
@@ -74,7 +89,10 @@ export async function renameStaff(db: Db, by: SessionUser, d: z.output<typeof re
   if ('error' in t) return { ok: false, error: t.error! };
   if (t.user.name === name) return { ok: true };
   await db.batch([
-    db.update(users).set({ name, ...touch }).where(eq(users.id, d.userId)),
+    db
+      .update(users)
+      .set({ name, ...touch })
+      .where(eq(users.id, d.userId)),
     audit(db, by, 'user.name_change', d.userId, { from: t.user.name, to: name }),
   ]);
   return { ok: true };
@@ -89,8 +107,18 @@ export async function createStaff(db: Db, by: SessionUser, d: z.output<typeof ne
   const existing = await db.query.users.findFirst({ where: eq(users.email, d.email) });
   if (existing) {
     const mine = d.idem
-      ? await db.select({ id: auditLogs.id }).from(auditLogs)
-          .where(and(eq(auditLogs.action, 'user.create'), eq(auditLogs.entityId, existing.id), eq(auditLogs.userId, by.id), sql`json_extract(${auditLogs.diff}, '$.idem') = ${d.idem}`)).limit(1)
+      ? await db
+          .select({ id: auditLogs.id })
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.action, 'user.create'),
+              eq(auditLogs.entityId, existing.id),
+              eq(auditLogs.userId, by.id),
+              sql`json_extract(${auditLogs.diff}, '$.idem') = ${d.idem}`,
+            ),
+          )
+          .limit(1)
       : [];
     if (mine.length && existing.role !== 'owner') {
       const r = await resetStaffPassword(db, by, existing.id);
@@ -99,7 +127,10 @@ export async function createStaff(db: Db, by: SessionUser, d: z.output<typeof ne
     return { ok: false, error: 'อีเมลนี้มีบัญชีอยู่แล้ว' };
   }
   const password = tempPassword();
-  const [row] = await db.insert(users).values({ email: d.email, name: d.name, passwordHash: await hashPassword(password), role: d.role, active: true, mustChangePassword: true }).returning({ id: users.id });
+  const [row] = await db
+    .insert(users)
+    .values({ email: d.email, name: d.name, passwordHash: await hashPassword(password), role: d.role, active: true, mustChangePassword: true })
+    .returning({ id: users.id });
   await audit(db, by, 'user.create', row!.id, { email: d.email, role: d.role, idem: d.idem ?? null });
   return { ok: true, id: row!.id, password };
 }
@@ -110,7 +141,10 @@ export async function setStaffActive(db: Db, by: SessionUser, id: number, active
   if ('error' in t) return { ok: false, error: t.error! };
   if (t.user.active === active) return { ok: true };
   await db.batch([
-    db.update(users).set({ active, ...touch }).where(eq(users.id, id)),
+    db
+      .update(users)
+      .set({ active, ...touch })
+      .where(eq(users.id, id)),
     db.delete(sessions).where(eq(sessions.userId, id)),
     audit(db, by, active ? 'user.enable' : 'user.disable', id),
   ]);
@@ -132,7 +166,10 @@ export async function resetStaffPassword(db: Db, by: SessionUser, id: number): P
   if ('error' in t) return { ok: false, error: t.error! };
   const password = tempPassword();
   await db.batch([
-    db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true, ...touch }).where(eq(users.id, id)),
+    db
+      .update(users)
+      .set({ passwordHash: await hashPassword(password), mustChangePassword: true, ...touch })
+      .where(eq(users.id, id)),
     db.delete(sessions).where(eq(sessions.userId, id)),
     audit(db, by, 'user.password_reset', id),
   ]);

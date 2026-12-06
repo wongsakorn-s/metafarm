@@ -24,8 +24,15 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
   </div>
 
   <section class="card mt-8 max-w-3xl" aria-labelledby="farmstay-ask">
-    <h2 id="farmstay-ask" class="text-xl font-bold">สนใจฟาร์มสเตย์?</h2>
-    <p class="mt-1 text-muted">บอกเราไว้ก่อนได้ เมื่อพร้อมเปิดเราจะติดต่อกลับ ระหว่างนี้มาเรียนการเลี้ยงชันโรงได้ที่ <a class="text-palm-700 underline" href="/training">หลักสูตรอบรม</a></p>
+    <h2 id="farmstay-ask" class="text-xl font-bold">
+      สนใจฟาร์มสเตย์?
+    </h2>
+    <p class="mt-1 text-muted">
+      บอกเราไว้ก่อนได้ เมื่อพร้อมเปิดเราจะติดต่อกลับ ระหว่างนี้มาเรียนการเลี้ยงชันโรงได้ที่{' '}
+      <a class="text-palm-700 underline" href="/training">
+        หลักสูตรอบรม
+      </a>
+    </p>
     <ContactButtons message={message} class="mt-4" />
   </section>
 </PublicLayout>
