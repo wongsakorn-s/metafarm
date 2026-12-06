@@ -363,3 +363,7 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 ## แยก job a11y เป็นรายบทบาท (2026-12-07)
 
 - `axe-check.mjs` รับ `AXE_ONLY=public|owner|admin|staff` (คั่นด้วย , ได้) · job `a11y` ใน `ci.yml` เป็น matrix 4 บทบาทรันขนาน (`fail-fast: false`) แต่ละ job build + migrate + seed + สร้างผู้ใช้ทดสอบเอง · ทดสอบในเครื่อง: `AXE_ONLY=public` และ `owner` ตรวจเฉพาะส่วนนั้น ผ่าน
+
+## เทสต์ HiveCard (2026-12-07)
+
+- เพิ่มเทสต์คอมโพเนนต์ `HiveCard` 3 ข้อใน `src/components/ContactButtons.test.ts`: ลิงก์ไป `/products/hives/<รหัส>` + ราคา + หมายเหตุค่าขนส่ง, รูปปก (srcset/lazy/eager/ไม่มีรูป), วันที่นางพญาเกิดแสดงเป็น พ.ศ. เมื่อมีเท่านั้น · รวมเทสต์คอมโพเนนต์ 9 ข้อ

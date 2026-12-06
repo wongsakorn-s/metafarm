@@ -4,9 +4,12 @@ import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 import ContactButtons from './ContactButtons.astro';
 import FooterLink from './FooterLink.astro';
+import HiveCard from './HiveCard.astro';
 import MediaGallery from './MediaGallery.astro';
 import { actionLabel, secondaryName, shortLabel } from '../lib/contact.ts';
 import { DEFAULT_CONTACT } from '../lib/settings.ts';
+import { SHIPPING_NOTE } from '../lib/products.ts';
+import type { SaleHiveCard } from '../server/public.ts';
 
 const doc = (html: string) => parseHTML(`<html><body>${html}</body></html>`).document;
 const settings = (contact: Partial<typeof DEFAULT_CONTACT>) => ({ settings: { contact: { ...DEFAULT_CONTACT, ...contact } } }) as never;
@@ -83,5 +86,51 @@ describe('MediaGallery', () => {
     const none = await c.renderToString(MediaGallery, { props: { ...base, photos: [] }, slots: { empty: '<p id="e">ยังไม่มีรูป</p>' } });
     expect(none).toContain('id="e"');
     expect(none).not.toContain('data-gallery-expand');
+  });
+});
+
+describe('HiveCard', () => {
+  const hive: SaleHiveCard = {
+    code: 'Z901',
+    priceThb: 3500,
+    species: 'ขนเงิน',
+    origin: 'purchased',
+    province: 'ระยอง',
+    acquiredOn: '2025-03-01',
+    acquiredOnPrecision: 'day',
+    queenBornOn: null,
+    coverKey: 'hive/z901.webp',
+  };
+
+  it('ลิงก์ไปหน้ารังที่ขาย · รหัส ราคา และหมายเหตุค่าขนส่ง', async () => {
+    const c = await AstroContainer.create();
+    const html = await c.renderToString(HiveCard, { props: { hive } });
+    const d = doc(html);
+    expect(d.querySelector('a')!.getAttribute('href')).toBe('/products/hives/Z901');
+    expect(d.querySelector('h3')!.textContent).toBe('รัง Z901');
+    expect(d.querySelector('[data-num]')!.textContent).toContain('3,500');
+    expect(html).toContain(SHIPPING_NOTE);
+    expect(html).toContain('ซื้อมาจากจังหวัดระยอง');
+  });
+
+  it('รูปปก: srcset + lazy ตามปกติ · eager = โหลดทันที · ไม่มีรูป = รูปตัวอย่างไม่มี srcset', async () => {
+    const c = await AstroContainer.create();
+    const lazy = doc(await c.renderToString(HiveCard, { props: { hive } })).querySelector('img')!;
+    expect(lazy.getAttribute('loading')).toBe('lazy');
+    expect(lazy.getAttribute('srcset')).toContain('hive/z901.webp');
+    expect(lazy.getAttribute('alt')).toBe('รังชันโรงขนเงิน Z901');
+    const eager = doc(await c.renderToString(HiveCard, { props: { hive, eager: true } })).querySelector('img')!;
+    expect(eager.getAttribute('loading')).toBe('eager');
+    const none = doc(await c.renderToString(HiveCard, { props: { hive: { ...hive, coverKey: null } } })).querySelector('img')!;
+    expect(none.getAttribute('srcset')).toBeNull();
+    expect(none.getAttribute('src')).toBeTruthy();
+  });
+
+  it('วันที่นางพญาเกิดแสดงเมื่อมีเท่านั้น (ปี พ.ศ.)', async () => {
+    const c = await AstroContainer.create();
+    expect(await c.renderToString(HiveCard, { props: { hive } })).not.toContain('นางพญาเกิด');
+    const html = await c.renderToString(HiveCard, { props: { hive: { ...hive, queenBornOn: '2025-06-15' } } });
+    expect(html).toContain('นางพญาเกิด');
+    expect(html).toContain('2568');
   });
 });
