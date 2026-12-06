@@ -359,3 +359,7 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 - `scripts/lighthouse.mjs` ล้มเมื่อเกินงบของตัวเลขจริง (LCP ≤ 4 วินาที, CLS ≤ 0.1, TBT ≤ 300 ms, น้ำหนักหน้า ≤ 1.2 MB) หรือคะแนนต่ำกว่า `MIN_SCORE` · วัดในเครื่อง 6 หน้า: perf 93–96, a11y/best-practices 100, LCP 2.4–2.9 วินาที, CLS ≤ 0.03, TBT 0, น้ำหนัก 230–811 KB
 - job `lighthouse` ใน `ci.yml` (เกณฑ์ 85 เพราะเครื่อง CI แกว่ง) วัด 8 หน้า รวมรังตัวอย่าง Z901 · SEO ในเครื่องได้ 69 เพราะเว็บยังไม่ยืนยันช่องทางติดต่อ → middleware ส่ง `noindex` (ตั้งใจ) · CI ตั้ง `contact.confirmed=1` ใน D1 ของ CI เท่านั้น
 - รัน job `lighthouse` ครั้งแรกบน CI: ผ่านเกือบทุกหน้า (SEO 100) แต่ `/passport` CLS 0.204 เกินงบ — สาเหตุคือฟอนต์ Sarabun มาช้ากว่าข้อความแล้วหน้าเด้งตอนสลับฟอนต์ (ในเครื่องก็ 0.03 จาก "Web font loaded") แก้โดย `PublicLayout.astro` preload ฟอนต์ไทย 400/600/700 + ละติน 400 → CLS 0.000 ในเครื่อง
+
+## แยก job a11y เป็นรายบทบาท (2026-12-07)
+
+- `axe-check.mjs` รับ `AXE_ONLY=public|owner|admin|staff` (คั่นด้วย , ได้) · job `a11y` ใน `ci.yml` เป็น matrix 4 บทบาทรันขนาน (`fail-fast: false`) แต่ละ job build + migrate + seed + สร้างผู้ใช้ทดสอบเอง · ทดสอบในเครื่อง: `AXE_ONLY=public` และ `owner` ตรวจเฉพาะส่วนนั้น ผ่าน

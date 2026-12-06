@@ -4,6 +4,7 @@
 // ล้มเมื่อพบปัญหาระดับ serious/critical · moderate/minor แสดงเป็นคำเตือน (ไม่ล้ม) · ตั้ง AXE_STRICT=1 ให้ล้มทุกระดับ
 // ตัวตรวจจับได้ราว 30–40% ของปัญหาทั้งหมด — ไม่แทนการลองใช้คีย์บอร์ด/screen reader จริง
 // หลังบ้าน: ล็อกอินแล้วตรวจหน้าที่ต้องล็อกอินด้วย แยกเป็นเจ้าของและพนักงาน (หน้าต่างแยกกัน)
+//   AXE_ONLY=public|owner|admin|staff ตรวจเฉพาะส่วนนั้น (CI ใช้แยก job ขนานรายบทบาท)
 //   เจ้าของ: ADMIN_EMAIL + ADMIN_PASSWORD หรือ private/dev-owner.txt · แอดมิน (บทบาท admin): ADMIN_ROLE_EMAIL + ADMIN_ROLE_PASSWORD หรือ private/dev-admin.txt · พนักงาน: STAFF_EMAIL + STAFF_PASSWORD หรือ private/dev-staff.txt (ไม่มี = ข้ามบทบาทนั้น)
 //   ใน CI: METAFARM_PASSWORD=… bun run user:create -- --email ci-owner@metafarm.local [--role staff] ก่อนรัน (ฐานข้อมูลในเครื่อง ไม่ใช่ production)
 //   ห้ามชี้ BASE_URL ไปที่ production เพื่อล็อกอิน (สคริปต์แค่เปิดดูหน้า ไม่กดบันทึก แต่รหัสผ่านจริงไม่ควรอยู่ในเครื่องมือตรวจอัตโนมัติ)
@@ -40,6 +41,9 @@ function credsFrom(envEmail, envPassword, file) {
   return e && p ? { email: e, password: p } : null;
 }
 const skipAdmin = process.env.AXE_ADMIN === '0';
+// AXE_ONLY=public|owner|admin|staff (คั่นด้วย , ได้): ตรวจเฉพาะส่วนนั้น — CI แยกเป็น job ขนานรายบทบาท · ไม่ตั้ง = ตรวจทั้งหมด
+const only = process.env.AXE_ONLY ? process.env.AXE_ONLY.split(',') : null;
+const wants = (name) => !only || only.includes(name);
 const ROLES = [
   {
     role: 'owner',
@@ -60,7 +64,7 @@ const ROLES = [
     hint: 'STAFF_EMAIL/STAFF_PASSWORD หรือ private/dev-staff.txt (check:forms สร้างให้)',
   },
 ];
-for (const r of ROLES) if (!r.creds) console.log(`ข้ามหน้าหลังบ้านของ ${r.role} (ไม่มีรหัสเข้าระบบ — ตั้ง ${r.hint})`);
+for (const r of ROLES) if (wants(r.role) && !r.creds) console.log(`ข้ามหน้าหลังบ้านของ ${r.role} (ไม่มีรหัสเข้าระบบ — ตั้ง ${r.hint})`);
 
 const VIEWPORTS = { mobile: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -72,23 +76,25 @@ let warned = 0;
 
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   // หน้าสาธารณะก่อน (ยังไม่ล็อกอิน เพราะ /admin/login จะเด้งออกถ้าล็อกอินแล้ว)
-  const pub = await browser.newContext({ viewport, reducedMotion: 'reduce' });
-  const pubPage = await pub.newPage();
-  const publicList = [...PAGES];
-  // หน้ารายละเอียดที่มีข้อมูลจริง (ถ้ามี): สมุดพกรังแรก และรังที่เปิดขายรังแรก — CI ใส่รังตัวอย่างไว้ให้ (scripts/ci-seed.sql)
-  for (const [list, prefix] of [
-    ['/passport?view=all', '/passport/'],
-    ['/products/hives', '/products/hives/'],
-  ]) {
-    await pubPage.goto(BASE + list, { waitUntil: 'networkidle' });
-    const href = await pubPage.evaluate((p) => document.querySelector(`a[href^="${p}"]`)?.getAttribute('href'), prefix);
-    if (href) publicList.push(href);
+  if (wants('public')) {
+    const pub = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+    const pubPage = await pub.newPage();
+    const publicList = [...PAGES];
+    // หน้ารายละเอียดที่มีข้อมูลจริง (ถ้ามี): สมุดพกรังแรก และรังที่เปิดขายรังแรก — CI ใส่รังตัวอย่างไว้ให้ (scripts/ci-seed.sql)
+    for (const [list, prefix] of [
+      ['/passport?view=all', '/passport/'],
+      ['/products/hives', '/products/hives/'],
+    ]) {
+      await pubPage.goto(BASE + list, { waitUntil: 'networkidle' });
+      const href = await pubPage.evaluate((p) => document.querySelector(`a[href^="${p}"]`)?.getAttribute('href'), prefix);
+      if (href) publicList.push(href);
+    }
+    for (const path of publicList) await audit(pubPage, `${vpName}/public`, path);
+    await pub.close();
   }
-  for (const path of publicList) await audit(pubPage, `${vpName}/public`, path);
-  await pub.close();
   // แต่ละบทบาทใช้หน้าต่างใหม่ของตัวเอง (ไม่ปนเซสชัน)
   for (const { role, pages, creds } of ROLES) {
-    if (!creds) continue;
+    if (!creds || !wants(role)) continue;
     const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     await page.goto(BASE + '/admin/login', { waitUntil: 'networkidle' });

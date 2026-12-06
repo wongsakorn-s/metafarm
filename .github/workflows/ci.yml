@@ -36,9 +36,15 @@ jobs:
 
   # Accessibility (WCAG 2.2 AA) — axe-core กับหน้าสาธารณะและหน้าหลังบ้าน (ล็อกอินเป็นเจ้าของ แอดมิน และพนักงานทดสอบ) บนมือถือ/คอม · ใช้ D1 ในเครื่อง (ว่าง) ไม่แตะ Cloudflare และไม่ใช้ secret
   # ล้มเมื่อพบปัญหา serious/critical · รันในเครื่องได้ด้วย: bun run build && bunx astro preview --port 4500 แล้ว bun run check:a11y
+  # แยกเป็น 4 job ขนานตามบทบาท (public · owner · admin · staff) ผ่าน AXE_ONLY — เวลารวมเหลือเท่า job ที่ช้าสุด และเห็นทันทีว่าบทบาทไหนไม่ผ่าน
   a11y:
+    name: a11y (${{ matrix.role }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [public, owner, admin, staff]
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -72,6 +78,7 @@ jobs:
       - name: axe
         run: bun run check:a11y
         env:
+          AXE_ONLY: ${{ matrix.role }}
           BASE_URL: http://localhost:4500
           BROWSER: chrome
           ADMIN_EMAIL: ci-owner@metafarm.local
