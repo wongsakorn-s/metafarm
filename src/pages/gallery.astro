@@ -23,6 +23,8 @@ const sections = GALLERY_CATEGORIES.map((c, i) => {
   const [shown, slack] = i === 0 ? [SHOWN_FIRST, SLACK_FIRST] : [SHOWN_REST, SLACK_REST];
   return { key: c, ...galleryCategory[c], photos: list, shown: list.length <= shown + slack ? list.length : shown };
 });
+// รูปตั้งแต่ลำดับที่ 5 ของหมวดแรก และทุกรูปของหมวดอื่น ขอด้วย fetchpriority=low (ดู docs: trace 2026-12-06 — รูป LCP 48 KB ใช้ 3.5 วิเพราะแย่งแบนด์วิดท์กับอีก ~24 ไฟล์)
+const LOW_FROM = 4;
 const grid = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4';
 // สั้น: เจ้าของอัปโหลดแล้วกด "ดูหน้าแกลเลอรี" ต้องเห็นรูปใหม่ (เดิม 5 นาที เห็นหน้าเก่า)
 Astro.response.headers.set('Cache-Control', 'public, max-age=60');
@@ -47,14 +49,14 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60');
       {s.photos.length > 0 ? (
         <div data-zoom-group>
           <ul class:list={['mt-4', grid]}>
-            {s.photos.slice(0, s.shown).map((p, i) => <GalleryTile photo={p} label={s.label} eager={si === 0 && i < 2} first={si === 0 && i === 0} />)}
+            {s.photos.slice(0, s.shown).map((p, i) => <GalleryTile photo={p} label={s.label} eager={si === 0 && i < 2} first={si === 0 && i === 0} low={si > 0 || i >= LOW_FROM} />)}
           </ul>
           {/* รูปที่เหลือซ่อนไว้ในกล่องพับ — เบราว์เซอร์ไม่โหลดรูปในกล่องที่ยังปิด หน้าเลยเบาลง (ไม่ต้องใช้ JS) */}
           {s.photos.length > s.shown && (
             <details class="mt-4">
               <summary class="btn-ghost disclosure min-h-11 w-full justify-center sm:w-auto sm:justify-start">ดูรูปเพิ่มอีก {s.photos.length - s.shown} รูป</summary>
               <ul class:list={[grid, 'mt-4']}>
-                {s.photos.slice(s.shown).map((p) => <GalleryTile photo={p} label={s.label} />)}
+                {s.photos.slice(s.shown).map((p) => <GalleryTile photo={p} label={s.label} low />)}
               </ul>
             </details>
           )}
