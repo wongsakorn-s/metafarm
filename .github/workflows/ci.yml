@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: bun run build
 
-  # Accessibility (WCAG 2.2 AA) — axe-core กับหน้าสาธารณะและหน้าหลังบ้าน (ล็อกอินเป็นเจ้าของและพนักงานทดสอบ) บนมือถือ/คอม · ใช้ D1 ในเครื่อง (ว่าง) ไม่แตะ Cloudflare และไม่ใช้ secret
+  # Accessibility (WCAG 2.2 AA) — axe-core กับหน้าสาธารณะและหน้าหลังบ้าน (ล็อกอินเป็นเจ้าของ แอดมิน และพนักงานทดสอบ) บนมือถือ/คอม · ใช้ D1 ในเครื่อง (ว่าง) ไม่แตะ Cloudflare และไม่ใช้ secret
   # ล้มเมื่อพบปัญหา serious/critical · รันในเครื่องได้ด้วย: bun run build && bunx astro preview --port 4500 แล้ว bun run check:a11y
   a11y:
     runs-on: ubuntu-latest
@@ -53,6 +53,10 @@ jobs:
         run: bun run user:create -- --email ci-owner@metafarm.local
         env:
           METAFARM_PASSWORD: ci-Test-Pass-9xQ2mK
+      - name: Create a throwaway local admin user
+        run: bun run user:create -- --email ci-admin@metafarm.local --name "CI admin" --role admin
+        env:
+          METAFARM_PASSWORD: ci-Admin-Pass-5kD8vB
       - name: Create a throwaway local staff user
         run: bun run user:create -- --email ci-staff@metafarm.local --name "CI staff" --role staff
         env:
@@ -69,6 +73,8 @@ jobs:
           BROWSER: chrome
           ADMIN_EMAIL: ci-owner@metafarm.local
           ADMIN_PASSWORD: ci-Test-Pass-9xQ2mK
+          ADMIN_ROLE_EMAIL: ci-admin@metafarm.local
+          ADMIN_ROLE_PASSWORD: ci-Admin-Pass-5kD8vB
           STAFF_EMAIL: ci-staff@metafarm.local
           STAFF_PASSWORD: ci-Staff-Pass-7wR4nT
       - name: Preview log

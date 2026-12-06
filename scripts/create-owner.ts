@@ -25,7 +25,7 @@ const { values } = parseArgs({
 });
 const email = values.email?.trim().toLowerCase();
 if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('ต้องระบุ --email ที่ถูกต้อง');
-if (values.role !== 'owner' && values.role !== 'staff') throw new Error('--role ต้องเป็น owner หรือ staff');
+if (values.role !== 'owner' && values.role !== 'admin' && values.role !== 'staff') throw new Error('--role ต้องเป็น owner, admin หรือ staff');
 
 let password = process.env.METAFARM_PASSWORD;
 if (values.generate) {

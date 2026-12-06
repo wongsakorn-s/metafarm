@@ -4,7 +4,7 @@
 // ล้มเมื่อพบปัญหาระดับ serious/critical · moderate/minor แสดงเป็นคำเตือน (ไม่ล้ม) · ตั้ง AXE_STRICT=1 ให้ล้มทุกระดับ
 // ตัวตรวจจับได้ราว 30–40% ของปัญหาทั้งหมด — ไม่แทนการลองใช้คีย์บอร์ด/screen reader จริง
 // หลังบ้าน: ล็อกอินแล้วตรวจหน้าที่ต้องล็อกอินด้วย แยกเป็นเจ้าของและพนักงาน (หน้าต่างแยกกัน)
-//   เจ้าของ: ADMIN_EMAIL + ADMIN_PASSWORD หรือ private/dev-owner.txt · พนักงาน: STAFF_EMAIL + STAFF_PASSWORD หรือ private/dev-staff.txt (ไม่มี = ข้ามบทบาทนั้น)
+//   เจ้าของ: ADMIN_EMAIL + ADMIN_PASSWORD หรือ private/dev-owner.txt · แอดมิน (บทบาท admin): ADMIN_ROLE_EMAIL + ADMIN_ROLE_PASSWORD หรือ private/dev-admin.txt · พนักงาน: STAFF_EMAIL + STAFF_PASSWORD หรือ private/dev-staff.txt (ไม่มี = ข้ามบทบาทนั้น)
 //   ใน CI: METAFARM_PASSWORD=… bun run user:create -- --email ci-owner@metafarm.local [--role staff] ก่อนรัน (ฐานข้อมูลในเครื่อง ไม่ใช่ production)
 //   ห้ามชี้ BASE_URL ไปที่ production เพื่อล็อกอิน (สคริปต์แค่เปิดดูหน้า ไม่กดบันทึก แต่รหัสผ่านจริงไม่ควรอยู่ในเครื่องมือตรวจอัตโนมัติ)
 // ไม่ต้องใช้ข้อมูลจริงหรือ secret: หน้าที่ฐานข้อมูลว่างจะแสดงข้อความ "ยังไม่มี…" ซึ่งก็ตรวจได้
@@ -23,6 +23,8 @@ const OWNER_PAGES = (
   process.env.ADMIN_PAGES ??
   '/admin,/admin/quick,/admin/hives,/admin/hives?incomplete=1,/admin/hives/new,/admin/photos,/admin/todo,/admin/lots,/admin/lots/new,/admin/production,/admin/orders,/admin/orders/new,/admin/customers,/admin/products,/admin/reports,/admin/settings,/admin/settings/home,/admin/gallery,/admin/readiness,/admin/users,/admin/outbox,/admin/more,/admin/account'
 ).split(',');
+// แอดมิน (บทบาท admin): เห็นเหมือนเจ้าของ ยกเว้น /admin/users (เจ้าของเท่านั้น) ที่ได้หน้า "ไม่มีสิทธิ์" 403 แทน
+const ADMIN_ROLE_PAGES = OWNER_PAGES.map((p) => (p === '/admin/users' ? '/admin/users|403' : p));
 // พนักงาน (staff): เมนูและหน้าที่เห็นต่างจากเจ้าของ + หน้า "ไม่มีสิทธิ์" ของส่วนที่ถูกซ่อน (ดู src/lib/permissions.ts)
 const STAFF_PAGES = (
   process.env.STAFF_PAGES ??
@@ -44,6 +46,12 @@ const ROLES = [
     pages: OWNER_PAGES,
     creds: skipAdmin ? null : credsFrom('ADMIN_EMAIL', 'ADMIN_PASSWORD', 'private/dev-owner.txt'),
     hint: 'ADMIN_EMAIL/ADMIN_PASSWORD หรือ private/dev-owner.txt',
+  },
+  {
+    role: 'admin',
+    pages: ADMIN_ROLE_PAGES,
+    creds: skipAdmin ? null : credsFrom('ADMIN_ROLE_EMAIL', 'ADMIN_ROLE_PASSWORD', 'private/dev-admin.txt'),
+    hint: 'ADMIN_ROLE_EMAIL/ADMIN_ROLE_PASSWORD หรือ private/dev-admin.txt',
   },
   {
     role: 'staff',
@@ -76,7 +84,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     await page.goto(BASE + '/admin/login', { waitUntil: 'networkidle' });
     await page.fill('#email', creds.email);
     await page.fill('#password', creds.password);
-    await Promise.all([page.waitForURL('**/admin'), page.click('button[type=submit]')]);
+    const loggedIn = await Promise.all([page.waitForURL('**/admin', { timeout: 15000 }), page.click('button[type=submit]')]).then(
+      () => true,
+      () => false,
+    );
+    if (!loggedIn) {
+      // รหัสเก่า/ผู้ใช้ไม่มี: รายงานเป็นความล้มเหลวของบทบาทนี้ แล้วตรวจบทบาทถัดไปต่อ
+      console.log(`FAIL ${vpName}/${role} ล็อกอินไม่สำเร็จ (${(await page.locator('.error').allInnerTexts()).join(' ').trim() || page.url()})`);
+      failed++;
+      await ctx.close();
+      continue;
+    }
     const list = [...pages];
     // รังแรกในรายการ: ตรวจหน้ารายละเอียด/แก้ไข/รูปด้วย (ถ้าฐานข้อมูลมีรัง)
     await page.goto(BASE + '/admin/hives', { waitUntil: 'networkidle' });
