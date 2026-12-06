@@ -3,6 +3,7 @@
 // ตรวจ: หยิบ-เลื่อน-วาง บันทึกลำดับจริง (รีโหลดแล้วลำดับยังอยู่) · กด Esc ยกเลิกไม่บันทึก · เลื่อนเกินขอบแล้วไม่ขยับ
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import sharp from 'sharp';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:4321';
 const CATEGORY = 'farm';
@@ -11,28 +12,12 @@ const creds = process.env.ADMIN_EMAIL ? [] : readFileSync('private/dev-owner.txt
 const email = process.env.ADMIN_EMAIL ?? creds[0].split(/:\s*/)[1].trim();
 const password = process.env.ADMIN_PASSWORD ?? creds[1].split(/:\s*/)[1].trim();
 
-// JPEG ขั้นต่ำที่ระบบรับ (เหมือนชุดทดสอบฝั่งเซิร์ฟเวอร์)
-const txt = (s) => [...s].map((c) => c.charCodeAt(0));
-const seg = (m, p) => [0xff, m, ((p.length + 2) >> 8) & 0xff, (p.length + 2) & 0xff, ...p];
-const JPEG = Buffer.from([
-  0xff,
-  0xd8,
-  ...seg(0xe1, [...txt('Exif\0\0II'), 1, 2, 3]),
-  ...seg(0xdb, [0, ...Array(64).fill(3)]),
-  0xff,
-  0xda,
-  0,
-  8,
-  1,
-  1,
-  0,
-  0,
-  0x3f,
-  0,
-  0x55,
-  0xff,
-  0xd9,
-]);
+// JPEG จริง 64×48 (sharp) — เดิมใช้ไบต์ขั้นต่ำที่แค่ผ่านการตรวจ magic bytes ของเซิร์ฟเวอร์ แล้วรูปทดสอบที่ค้างในฐานข้อมูลในเครื่อง
+// ถูก check:browser รายงานเป็น "รูปเสีย" · ภาพ 1×1 ก็ยังโดน: <img srcset sizes> ย่อ naturalWidth ตามความหนาแน่น (1 px → 0)
+// จึงต้องกว้างพอให้ naturalWidth > 0 หลังย่อ (2026-12-06)
+const JPEG = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#e0a800' } })
+  .jpeg()
+  .toBuffer();
 
 // เนื้อ multipart สร้างเองเป็น Buffer (ตัวช่วย multipart ของ playwright ล้มบน Node รุ่นนี้)
 function multipartBody(boundary, fields, files) {
