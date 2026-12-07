@@ -70,7 +70,7 @@ function build() {
         <p data-lb-counter class="rounded-full bg-black/60 px-3 py-1.5 text-xs sm:text-sm font-medium tabular-nums text-white/90 backdrop-blur" aria-live="polite"></p>
         <div class="flex items-center gap-1.5 sm:gap-2">
           <button type="button" data-lb-zoom-out class="${BTN}" aria-label="ย่อขนาด">${svg('zoomOut')}</button>
-          <button type="button" data-lb-zoom-level class="grid min-w-12 h-11 sm:h-12 px-2.5 place-items-center rounded-full bg-black/60 text-xs sm:text-sm font-semibold text-white/90 backdrop-blur hover:bg-black/85 transition-all active:scale-95" aria-label="รีเซ็ตขนาด">100%</button>
+          <button type="button" data-lb-zoom-level class="grid min-w-12 h-11 sm:h-12 px-2.5 place-items-center rounded-full bg-black/60 text-xs sm:text-sm font-semibold text-white/90 backdrop-blur hover:bg-black/85 transition-all active:scale-95" aria-label="100% กดเพื่อขยาย">100%</button>
           <button type="button" data-lb-zoom-in class="${BTN}" aria-label="ขยายขนาด">${svg('zoomIn')}</button>
           <button type="button" data-lb-close class="${BTN}" aria-label="ปิด">${svg('close')}</button>
         </div>
@@ -125,12 +125,22 @@ function build() {
 
   // คีย์บอร์ด
   dlg.addEventListener('keydown', (e) => {
+    // ซูมอยู่ = ลูกศรเลื่อนดูส่วนอื่นของรูป (ไม่งั้นคนใช้คีย์บอร์ดดูมุมที่ซูมไม่ได้) · ไม่ซูม = เปลี่ยนรูป
+    const zoomed = scale > 1.05 && !items[index]?.videoSrc;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      go(-1);
+      if (zoomed) panBy(KEY_PAN, 0);
+      else go(-1);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      go(1);
+      if (zoomed) panBy(-KEY_PAN, 0);
+      else go(1);
+    } else if (zoomed && e.key === 'ArrowUp') {
+      e.preventDefault();
+      panBy(0, KEY_PAN);
+    } else if (zoomed && e.key === 'ArrowDown') {
+      e.preventDefault();
+      panBy(0, -KEY_PAN);
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault();
       zoomBy(1.3);
@@ -183,7 +193,10 @@ function updateTransform(animate = false) {
 
   // อัปเดตปุ่มซูมและระดับเปอร์เซ็นต์
   if (zoomLevelBtn) {
-    zoomLevelBtn.textContent = `${Math.round(scale * 100)}%`;
+    const pct = Math.round(scale * 100);
+    zoomLevelBtn.textContent = `${pct}%`;
+    // ชื่อปุ่มต้องขึ้นต้นด้วยข้อความที่เห็น (WCAG 2.5.3) และบอกสิ่งที่ปุ่มทำจริง: ซูมอยู่ = รีเซ็ต · ปกติ = ขยาย
+    zoomLevelBtn.setAttribute('aria-label', scale > 1.05 ? `${pct}% กดเพื่อรีเซ็ตขนาด` : `${pct}% กดเพื่อขยาย`);
   }
   if (zoomOutBtn) zoomOutBtn.disabled = scale <= 1.01;
   if (zoomInBtn) zoomInBtn.disabled = scale >= 3.99;
@@ -235,6 +248,14 @@ function zoomTo(targetScale: number, animate = true, originX?: number, originY?:
 
 function zoomBy(factor: number, originX?: number, originY?: number) {
   zoomTo(scale * factor, true, originX, originY);
+}
+
+const KEY_PAN = 80;
+function panBy(dx: number, dy: number) {
+  tx += dx;
+  ty += dy;
+  clampTranslation();
+  updateTransform(true);
 }
 
 function resetZoom(animate = true) {
@@ -394,6 +415,7 @@ function renderMiniThumbs() {
     btn.type = 'button';
     btn.setAttribute('aria-label', `ดูรูปที่ ${i + 1}`);
     const active = i === index;
+    if (active) btn.setAttribute('aria-current', 'true');
     btn.className = `size-10 sm:size-11 shrink-0 rounded-lg overflow-hidden transition-all duration-150 focus-visible:outline-2 focus-visible:outline-white ${
       active ? 'ring-2 ring-white ring-offset-2 ring-offset-black scale-105 opacity-100' : 'opacity-50 hover:opacity-90'
     }`;
