@@ -2,9 +2,12 @@
 // พนักงานเปิดหน้าที่เฉพาะเจ้าของ (middleware ส่งมาที่นี่ด้วย rewrite — URL เดิมยังอยู่ในแถบที่อยู่)
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Icon from '../../components/Icon.astro';
+import { canManageFarm } from '../../lib/permissions.ts';
 
 export const prerender = false;
 Astro.response.status = 403;
+// แอดมินเห็นเรื่องขาย/ราคาได้อยู่แล้ว ที่ปิดไว้ให้แค่เจ้าของคือหน้าคนใช้งานระบบ จึงบอกเหตุผลตามบทบาท
+const manager = canManageFarm(Astro.locals.user!);
 ---
 
 <AdminLayout title="ไม่มีสิทธิ์เข้าหน้านี้">
@@ -13,7 +16,9 @@ Astro.response.status = 403;
       <Icon name="lock" class="size-6" />
     </span>
     <p class="font-semibold">หน้านี้สำหรับเจ้าของฟาร์มเท่านั้น</p>
-    <p class="text-sm text-muted">เรื่องการขาย ราคา ต้นทุน และการตั้งค่าเว็บ — ถ้าต้องการข้อมูลส่วนนี้ ติดต่อเจ้าของฟาร์ม</p>
+    <p class="text-sm text-muted">
+      {manager ? 'เรื่องเพิ่มหรือเปลี่ยนสิทธิ์คนใช้งานระบบ — ถ้าต้องการแก้ ติดต่อเจ้าของฟาร์ม' : 'เรื่องการขาย ราคา ต้นทุน และการตั้งค่าเว็บ — ถ้าต้องการข้อมูลส่วนนี้ ติดต่อเจ้าของฟาร์ม'}
+    </p>
     <a class="btn-primary" href="/admin">
       กลับหน้าภาพรวม
     </a>
