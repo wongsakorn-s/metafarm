@@ -102,7 +102,7 @@ const jsonLd = product
                 <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
                   <span class:list={['badge', stock.tone]}>{stock.text}</span>
                   {v.priceIsSample && <SampleBadge />}
-                  {v.sizeMl && <span class="text-muted">≈ {pricePer100ml(v.priceThb, v.sizeMl).toLocaleString('th-TH')} บาท / 100 มล.</span>}
+                  {v.sizeMl && <span class="text-muted">≈ {pricePer100ml(v.priceThb, v.sizeMl).toLocaleString('th-TH')} บาท / 100&nbsp;มล.</span>}
                   {v.harvestYearBe && <span class="text-muted">เก็บเกี่ยวปี {v.harvestYearBe}</span>}
                 </div>
                 <ContactButtons class="mt-3" intent="order" show="primary" message={msg} />

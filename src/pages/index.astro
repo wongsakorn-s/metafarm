@@ -43,8 +43,7 @@ const homeSec = homeSecs ? (homeSecs < 60 ? `${homeSecs} วินาที` : `
     <div>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="font-medium text-palm-700">{site.tagline}</p>
-          <h1 class="mt-1 text-[2rem] font-bold leading-snug sm:text-4xl md:text-5xl">
+          <h1 class="text-[2rem] font-bold leading-snug sm:text-4xl md:text-5xl">
             ชันโรงขนเงิน
             <br />
             เลี้ยงในสวนปาล์ม จ.ระยอง
@@ -53,7 +52,7 @@ const homeSec = homeSecs ? (homeSecs < 60 ? `${homeSecs} วินาที` : `
         {!hero && <img src="/brand/logo-round.webp" alt="" width="360" height="334" fetchpriority="high" class="mt-1 w-24 shrink-0 sm:w-28 md:hidden" />}
       </div>
       <p class="mt-4 max-w-xl text-lg text-muted">
-        {site.name} (เมต้าฟาร์ม) เป็นสวนปาล์มน้ำมัน 50 ไร่ ที่ {site.address} เริ่มเลี้ยงผึ้งชันโรงตั้งแต่ปี พ.ศ. {site.foundedYearBE}
+        {site.name} (เมต้าฟาร์ม) เป็นสวนปาล์มน้ำมัน 50&nbsp;ไร่ ที่ {site.address} เริ่มเลี้ยงผึ้งชันโรงตั้งแต่ปี พ.ศ.&nbsp;{site.foundedYearBE}
       </p>
       <div class="mt-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
         <a class="btn-primary" href="/products">
