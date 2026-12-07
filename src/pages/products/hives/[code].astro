@@ -82,7 +82,7 @@ const jsonLd = hive
     />
     {/* มือถือ: หัวข้อ/ราคา → รูป → ข้อมูล/ปุ่มสั่ง → วิดีโอ  |  คอม: ซ้าย = รูป+วิดีโอ, ขวา = หัวข้อ/ราคา/ข้อมูล
         หัวข้อ (h1) ชุดเดียวสำหรับทั้งสองขนาด — ใช้ order ให้มือถือขึ้นก่อนรูป (ขั้น 4 ของ docs/14) */}
-    <div class="grid gap-6 md:grid-cols-[1.1fr_1fr] md:items-start" data-gallery>
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start" data-gallery>
       <header class="order-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:order-none md:col-start-2 md:row-start-1 md:block">
         <h1 class="text-2xl font-bold text-palm-900 md:text-3xl">รังสมบูรณ์ {hive.code}</h1>
         <p data-num class="text-2xl font-bold text-palm-700 md:mt-1 md:text-3xl">

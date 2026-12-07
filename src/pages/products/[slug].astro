@@ -66,7 +66,7 @@ const jsonLd = product
     jsonLd={jsonLd}
   >
     <Breadcrumbs items={[{ label: 'หน้าแรก', href: '/' }, { label: 'สินค้า', href: '/products' }, { label: product.name }]} />
-    <div class="grid gap-6 md:grid-cols-[1fr_1.1fr]" data-gallery>
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" data-gallery>
       <div data-zoom-group>
         <MediaGallery
           photos={product.photos.map((ph, i) => ({ key: ph.key, alt: `รูปสินค้า ${product.name} รูปที่ ${i + 1}` }))}
