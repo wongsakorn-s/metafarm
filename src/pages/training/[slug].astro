@@ -59,7 +59,7 @@ const jsonLd = course
 ) : (
   <PublicLayout title={fm.title} description={fm.summary} active="training" lineMessage={`สนใจหลักสูตร${fm.title}`} jsonLd={jsonLd}>
     <Breadcrumbs items={[{ label: 'หน้าแรก', href: '/' }, { label: 'อบรม', href: '/training' }, { label: String(fm.title) }]} />
-    <h1 class="text-3xl font-bold leading-snug text-palm-900 md:text-4xl">{keepThaiWords(fm.title)}</h1>
+    <h1 class="min-w-0 text-3xl font-bold leading-snug wrap-break-word text-palm-900 md:text-4xl">{keepThaiWords(fm.title)}</h1>
     <p class="mt-2 max-w-2xl text-lg text-muted">{fm.summary}</p>
     {/* หลักสูตรยังไม่เปิดรับสมัครจริง (เหมือนฟาร์มสเตย์) — เจ้าของขอ 2026-10-20 */}
     <PlanBadge class="mt-3" />

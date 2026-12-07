@@ -68,7 +68,7 @@
   :focus-visible {
     outline: 3px solid var(--color-palm-900);
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #fff;
+    box-shadow: 0 0 0 2px var(--color-surface);
   }
   /* ช่องกรอก: วงโฟกัสชิดขอบช่อง (ไม่เว้นช่องว่าง) ดูเป็นกรอบเดียวกับช่อง */
   :is(input, select, textarea):focus-visible {

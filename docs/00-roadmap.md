@@ -367,3 +367,9 @@ Phase 5  โดเมนจริง SEO ต่อยอด                 ░�
 ## เทสต์ HiveCard (2026-12-07)
 
 - เพิ่มเทสต์คอมโพเนนต์ `HiveCard` 3 ข้อใน `src/components/ContactButtons.test.ts`: ลิงก์ไป `/products/hives/<รหัส>` + ราคา + หมายเหตุค่าขนส่ง, รูปปก (srcset/lazy/eager/ไม่มีรูป), วันที่นางพญาเกิดแสดงเป็น พ.ศ. เมื่อมีเท่านั้น · รวมเทสต์คอมโพเนนต์ 9 ข้อ
+
+## ขัดเกลา UI จากผล Hallmark sloplint (2026-12-07)
+
+- ลอง skill ภายนอกแบบติดตั้งเฉพาะโปรเจกต์ใน `.claude/skills/` (ไม่เข้า git): Hallmark (ใช้เฉพาะ `audit` / `sloplint` แบบอ่านอย่างเดียว) และ better-accessibility/typography/colors/layout/writing/ui ของ Jakub · ไม่ใช้ Taste Skill (ทับ design system, มี Stop hook, ค่าเริ่มต้นหนักกว่างบ Lighthouse) และไม่ใช้ `afk`/`upskill`
+- sloplint ไม่รู้จักภาษาไทย: กฎห้ามขีด "—" และ "·" (45 จาก 60 FAIL) ไม่ใช้กับเว็บนี้ จึงแก้เฉพาะ 3 เรื่องโครงสร้าง: `transition-all` → `transition-[opacity,box-shadow]` ใน `MediaGallery`, `min-w-0 wrap-break-word` บน h1 ของ `PageHeader` / สินค้า / หลักสูตร (ชื่อยาวไม่ล้นจอมือถือ), วงโฟกัสใช้ `var(--color-surface)` แทน `#fff`
+- ยังไม่ทำ (รสนิยม/เฉพาะหน้า admin): hover ขยายรูป, ปุ่ม `backdrop-blur` บนรูป, `--color-surface` ขาวบริสุทธิ์, รูปแรกใน admin ที่ lazy, วิดีโอ admin ไม่มี poster
