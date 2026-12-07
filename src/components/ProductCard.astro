@@ -4,7 +4,7 @@
 // variants = แสดงรายชื่อขนาดแทนป้ายราคาตัวอย่าง (หน้ารายการสินค้า)
 import SampleBadge from './SampleBadge.astro';
 import { SHIPPING_NOTE, variantName } from '../lib/products.ts';
-import { placeholder } from '../lib/placeholders.ts';
+import Icon from './Icon.astro';
 import { photoSrcset, thumbUrl } from '../lib/media.ts';
 import type { PublicProduct } from '../server/public.ts';
 
@@ -16,23 +16,29 @@ interface Props {
 }
 const { product: p, price, variants = false, eager = false } = Astro.props;
 const full = p.imageKey ? `/img/${p.imageKey}` : null;
-const image = full ? thumbUrl(full) : p.category === 'honey' ? placeholder.honey : placeholder.hiveBox;
+const image = full ? thumbUrl(full) : '';
 const hasSample = p.variants.some((v) => v.priceIsSample);
 ---
 
 <a href={`/products/${p.slug}`} class="card-link flex h-full flex-col overflow-hidden !p-0">
-  {/* ยังไม่มีรูปสินค้า: กรอบเตี้ยลง ไม่ให้ดูเป็นช่องว่างใหญ่ (ขั้น 3 ของ docs/14) */}
-  <img
-    src={image}
-    srcset={full ? photoSrcset(full) : undefined}
-    sizes={full ? '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw' : undefined}
-    alt=""
-    width="800"
-    height="450"
-    loading={eager ? 'eager' : 'lazy'}
-    fetchpriority={eager ? 'high' : undefined}
-    class:list={[p.imageKey ? 'aspect-[16/9]' : 'aspect-[2/1]', 'w-full bg-palm-50 object-cover']}
-  />
+  {/* ยังไม่มีรูปสินค้า: แถบเตี้ยพร้อมไอคอน ไม่ใช้รูป placeholder ที่ดูเป็นช่องว่างใหญ่ (ขั้น 3 ของ docs/14) */}
+  {full ? (
+    <img
+      src={image}
+      srcset={photoSrcset(full)}
+      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+      alt=""
+      width="800"
+      height="450"
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : undefined}
+      class="aspect-[16/9] w-full bg-palm-50 object-cover"
+    />
+  ) : (
+    <div class:list={['grid h-24 place-items-center', p.category === 'honey' ? 'bg-honey-50 text-honey-700' : 'bg-palm-50 text-palm-700']} aria-hidden="true">
+      <Icon name={p.category === 'honey' ? 'honey' : 'hive'} class="size-10" />
+    </div>
+  )}
   <div class="p-4">
     <h3 class="text-lg font-semibold">{p.name}</h3>
     <p data-num class="text-xl font-bold text-palm-700">
