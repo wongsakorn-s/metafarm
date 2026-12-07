@@ -76,6 +76,12 @@
     outline-offset: 0;
     box-shadow: none;
   }
+  /* ปุ่มปฏิทินในช่องวันที่เป็นจุดโฟกัสแยกจากช่อง (Chromium): ต้องมีวงโฟกัสของตัวเอง ไม่งั้นกด Tab ไปถึงแล้วไม่เห็นว่าอยู่ตรงไหน */
+  input[type='date']::-webkit-calendar-picker-indicator:focus-visible {
+    outline: 3px solid var(--color-palm-900);
+    outline-offset: 1px;
+    border-radius: 0.25rem;
+  }
   /* ไม่ให้ iOS ซูมเข้าตอนแตะช่องกรอก */
   input,
   select,
