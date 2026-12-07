@@ -204,7 +204,9 @@ const v = (k: string) => values[k] ?? '';
 
               {u.id !== me.id && (
                 <details class="mt-2 text-sm">
-                  <summary class="disclosure min-h-11 cursor-pointer py-2 font-medium text-palm-700">จัดการ</summary>
+                  <summary class="disclosure min-h-11 cursor-pointer py-2 font-medium text-palm-700" aria-label={`จัดการ ${u.name}`}>
+                    จัดการ
+                  </summary>
                   <div class="mt-2 space-y-3 rounded-xl border border-line bg-canvas p-3">
                     <form method="post" class="flex gap-2" data-confirm={`เปลี่ยนชื่อของ ${u.name} เป็น "{name}"?`}>
                       <input type="hidden" name="intent" value="rename" />
@@ -213,7 +215,7 @@ const v = (k: string) => values[k] ?? '';
                         ชื่อของ {u.name}
                       </label>
                       <input class="field flex-1" id={`name-${u.id}`} name="name" maxlength="60" required value={u.name} autocomplete="off" />
-                      <button class="btn-ghost whitespace-nowrap" type="submit">
+                      <button class="btn-ghost whitespace-nowrap" type="submit" aria-label={`แก้ชื่อ ${u.name}`}>
                         แก้ชื่อ
                       </button>
                     </form>
@@ -230,7 +232,7 @@ const v = (k: string) => values[k] ?? '';
                           </option>
                         ))}
                       </select>
-                      <button class="btn-ghost whitespace-nowrap" type="submit">
+                      <button class="btn-ghost whitespace-nowrap" type="submit" aria-label={`เปลี่ยนบทบาท ${u.name}`}>
                         เปลี่ยนบทบาท
                       </button>
                     </form>
@@ -239,14 +241,18 @@ const v = (k: string) => values[k] ?? '';
                         <form method="post" class="flex-1" data-confirm={`รีเซ็ตรหัสผ่านของ ${u.name}? (ออกจากระบบทุกเครื่อง และได้รหัสชั่วคราวใหม่)`}>
                           <input type="hidden" name="intent" value="reset" />
                           <input type="hidden" name="userId" value={u.id} />
-                          <button class="btn-ghost w-full whitespace-nowrap" type="submit" disabled={!u.active}>
+                          <button class="btn-ghost w-full whitespace-nowrap" type="submit" disabled={!u.active} aria-label={`รีเซ็ตรหัส ${u.name}`}>
                             รีเซ็ตรหัส
                           </button>
                         </form>
                         <form method="post" class="flex-1" data-confirm={u.active ? `ปิดบัญชี ${u.name}? (ออกจากระบบทันที เปิดกลับได้)` : undefined}>
                           <input type="hidden" name="intent" value={u.active ? 'disable' : 'enable'} />
                           <input type="hidden" name="userId" value={u.id} />
-                          <button class:list={['w-full whitespace-nowrap', u.active ? 'btn-danger' : 'btn-ghost']} type="submit">
+                          <button
+                            class:list={['w-full whitespace-nowrap', u.active ? 'btn-danger' : 'btn-ghost']}
+                            type="submit"
+                            aria-label={`${u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'} ${u.name}`}
+                          >
                             {u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'}
                           </button>
                         </form>
