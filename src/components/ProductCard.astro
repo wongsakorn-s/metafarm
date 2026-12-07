@@ -34,7 +34,7 @@ const hasSample = p.variants.some((v) => v.priceIsSample);
     class:list={[p.imageKey ? 'aspect-[16/9]' : 'aspect-[2/1]', 'w-full bg-palm-50 object-cover']}
   />
   <div class="p-4">
-    <h3 class="text-lg font-bold">{p.name}</h3>
+    <h3 class="text-lg font-semibold">{p.name}</h3>
     <p data-num class="text-xl font-bold text-palm-700">
       {price} <span class="text-sm font-normal text-muted">({SHIPPING_NOTE})</span>
     </p>
