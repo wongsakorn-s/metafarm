@@ -10,8 +10,7 @@ Built with **Astro 7**, **Tailwind CSS 4**, and **Cloudflare Workers (D1, R2)**.
 [![Styling](https://img.shields.io/badge/Styling-Tailwind%20CSS%204-06b6d4)](https://tailwindcss.com)
 [![Package Manager](https://img.shields.io/badge/Package%20Manager-Bun%201.3-fbf0df)](https://bun.sh)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D24%20LTS-339933)](https://nodejs.org)
-[![Test Suite](https://img.shields.io/badge/Tests-406%20passed-brightgreen)](https://vitest.dev)
-[![Mobile Lighthouse](https://img.shields.io/badge/Lighthouse-99--100-brightgreen)](https://pagespeed.web.dev)
+[![CI](https://github.com/wongsakorn-s/metafarm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wongsakorn-s/metafarm/actions/workflows/ci.yml)
 
 ---
 
@@ -42,11 +41,11 @@ The system delivers a dual-purpose platform:
 
 | Component | Technology | Rationale & Characteristics |
 |---|---|---|
-| **Framework & SSR** | Astro 7 + Tailwind CSS 4 | Zero React client runtime overhead. Client scripts use modular vanilla TypeScript. Generates static and SSR edge pages with 99–100 Mobile Lighthouse scores. |
-| **Compute Engine** | Cloudflare Workers | Server-side rendering and asset delivery deployed at the edge with sub-millisecond cold starts and zero infrastructure overhead. |
-| **Database** | Cloudflare D1 + Drizzle ORM | SQLite at the edge with typed queries, strict foreign key constraints, automated point-in-time migrations, and nightly automated backups. |
+| **Framework & SSR** | Astro 7 + Tailwind CSS 4 | Zero React client runtime overhead. Client scripts use modular vanilla TypeScript. CI runs Lighthouse against selected public pages. |
+| **Compute Engine** | Cloudflare Workers | Server-side rendering and static asset delivery at the edge. |
+| **Database** | Cloudflare D1 + Drizzle ORM | SQLite at the edge with typed queries, strict foreign key constraints, versioned SQL migrations, and nightly automated backups. |
 | **Object Storage** | Cloudflare R2 | S3-compatible asset storage for full-resolution photos, 800px and 480px derivatives, and H.264 video. Media uploads automatically undergo client and server EXIF/GPS scrubbing. |
-| **Testing & Verification** | Vitest + Playwright Core | 406 integration and unit tests running against isolated Miniflare D1 instances. Real browser tests for desktop and mobile viewport emulation. |
+| **Testing & Verification** | Vitest + Playwright Core | Vitest covers domain logic, middleware, D1 queries and Astro components. D1 tests use temporary databases. Playwright checks run separately in a browser. |
 
 ---
 
@@ -62,7 +61,7 @@ The system delivers a dual-purpose platform:
   - Live Colonies (`/products/hives/[code]`): Complete colony listings with top-down interior photos (through transparent hive covers) and queen origin history.
   - Equipment & Honey: Custom teak boxes (`/products/hive-box`) and bottled honey (`/products/stingless-honey`).
 - **Hive Passport (`/passport/[code]`):**
-  - Public record for all 147 colonies showing acquisition date, queen mother/egg origins, daughter colony lineages, timeline history, and 4:3 garden location photos.
+  - Public records for individual colonies showing acquisition date, queen mother/egg origins, daughter colony lineages, timeline history, and 4:3 garden location photos.
 - **Lot Traceability (`/lot/[code]`):**
   - Scannable bottle QR codes linking consumers directly to harvest dates, source hives, and batch origin records.
 - **Interactive Media Experience:**
@@ -90,13 +89,13 @@ The system delivers a dual-purpose platform:
 
 ### Prerequisites
 
-- **Bun** 1.3.11 (the version pinned in `package.json` and the GitHub workflows; recommended) or **Node.js 24 LTS**
+- **Node.js 24 or newer** for Astro and Node scripts, plus **Bun 1.3.11** for package management and script execution.
 
 ### Local Environment Setup
 
 1. **Install dependencies:**
    ```sh
-   bun install
+   bun install --frozen-lockfile
    ```
 
 2. **Initialize local database and apply migrations:**
@@ -104,7 +103,19 @@ The system delivers a dual-purpose platform:
    bun run db:migrate:local
    ```
 
-3. **Import initial dataset and seed media:**
+3. **Optional sample data for an empty local database**
+
+   The CI fixture adds two fictional hives. It requires no private files.
+
+   ```sh
+   bunx wrangler d1 execute metafarm-db --local --file scripts/ci-seed.sql
+   ```
+
+   For an authorized Excel import, use a separate empty local database. The import reads `private/ข้อมูลเบื้องต้น.xlsx` by default. The seed step replaces existing data. See the [deployment runbook](docs/10-deploy-runbook.md) before working with a backup.
+
+   <details>
+   <summary>Import an authorized workbook into an empty local database</summary>
+
    ```sh
    bun run import:excel
    bun run db:seed:local
@@ -112,7 +123,9 @@ The system delivers a dual-purpose platform:
    bun run products:seed:local
    ```
 
-4. **Create a local administrator user:**
+   </details>
+
+4. **Create a local owner account:**
    ```sh
    bun run user:create -- --email owner@metafarm.local --generate
    ```
@@ -120,8 +133,10 @@ The system delivers a dual-purpose platform:
 
 5. **Start local development server:**
    ```sh
-   bun run dev
+   bunx astro dev --background
+   bunx astro dev status
    ```
+   - Use `bunx astro dev logs` for diagnostics and `bunx astro dev stop` to stop it before running checks or builds.
    - Public Website: `http://localhost:4321`
    - Admin Backoffice: `http://localhost:4321/admin`
 
@@ -130,6 +145,8 @@ The system delivers a dual-purpose platform:
 ## Development and QA Scripts
 
 ### Code Quality and Unit Testing
+
+Run these checks from the repository root. Both Vitest runs report their own totals. The [CI workflow](.github/workflows/ci.yml) runs them on pushes to `main` and on pull requests.
 
 ```sh
 bun run check              # Run Astro and TypeScript static type checks
@@ -141,20 +158,21 @@ bun run preview            # Preview production build locally
 
 ### Comprehensive QA and Verification
 
+Run browser checks against a local server. Form, offline, sorting and role checks can write test data. Use a disposable local database and test accounts. See the [developer guide](docs/README.md) for the setup and [release checklist](docs/10-deploy-runbook.md) for production operations.
+
 ```sh
 # Verify rendering across desktop and mobile in installed Chromium/Edge
-# (Requires local dev server running via `bun run dev`)
 bun run check:browser
 
 # Emulate mobile touchscreen UX (tap targets >= 44px, inputs >= 16px, offline resilience)
 bun run check:mobile
 
 # Scan public endpoints to ensure no confidential data (purchase price, supplier, customer PII) leaks
-# (Requires local dev server running via `bun run dev`)
 bun run check:leaks
 
-# Automated validation of all admin forms and CSRF tokens
+# Exercise admin forms and uploads against localhost
 bun run check:forms
+bun run check:sort         # Gallery photo ordering
 
 # Verify staff permission boundaries (confidential financial and customer isolation)
 bun run check:staff
@@ -178,8 +196,8 @@ BASE_URL=http://localhost:4500 bun run check:a11y
 
 ```sh
 bun run brand:build        # Generate optimized web logos and favicons from source assets
-bun run predeploy          # Validate deployment prerequisites before release
-bun run snapshot:export    # Export sanitized local database and media snapshot
+bun run predeploy          # Check local D1, content and config. Exit 1 when blocked
+bun run snapshot:export    # Export sensitive local data and media into private/export/
 bun run media:medium       # Create 800px derivatives for older photos (dry-run; add -- --yes to write, -- --remote for production)
 bun run generate-types     # Update Cloudflare Worker typing definitions
 ```
@@ -219,7 +237,8 @@ Detailed engineering plans and operational guidelines are maintained in the [`do
 
 | Document | Description |
 |---|---|
-| [**docs/00-roadmap.md**](docs/00-roadmap.md) | Phased roadmap (Phases 0–5), implementation status, and pending milestones. |
+| [**docs/README.md**](docs/README.md) | Developer quick start and guide to current and historical documents. |
+| [**docs/00-roadmap.md**](docs/00-roadmap.md) | Historical roadmap and milestones for phases 0–5. |
 | [**docs/01-requirements.md**](docs/01-requirements.md) | Stakeholder requirements, non-functional constraints, and user stories. |
 | [**docs/02-architecture.md**](docs/02-architecture.md) | System architecture, edge execution model, and security isolation. |
 | [**docs/03-data-model.md**](docs/03-data-model.md) | Entity relationship diagrams, schema specifications, and confidential field markers. |
@@ -232,6 +251,8 @@ Detailed engineering plans and operational guidelines are maintained in the [`do
 | [**docs/10-deploy-runbook.md**](docs/10-deploy-runbook.md) | Production release runbook, backup procedures, and disaster recovery. |
 | [**docs/11-phase4-plan.md**](docs/11-phase4-plan.md) | Specifications for inventory, bottling, orders, and sales reporting. |
 | [**docs/12-phase5-plan.md**](docs/12-phase5-plan.md) | Multi-user roles, concurrency safeguards, and offline orchard operations. |
+| [**docs/13-admin-ux-plan.md**](docs/13-admin-ux-plan.md) | Admin navigation and mobile field workflows. |
+| [**docs/14-public-ux-plan.md**](docs/14-public-ux-plan.md) | Public navigation and content layout. |
 
 ---
 
