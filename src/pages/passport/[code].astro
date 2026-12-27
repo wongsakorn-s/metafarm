@@ -93,8 +93,9 @@ const statusBadge =
             kind="รัง"
             caption={`รัง ${hive.code}`}
             videoTitle={`วิดีโอรัง ${hive.code}`}
-            sizes="(min-width: 768px) 40vw, 100vw"
+            sizes="(min-width: 1024px) 405px, (min-width: 768px) calc((100vw - 52px) * 5 / 12), calc(100vw - 32px)"
             eager
+            compactPreview
           >
             <div slot="empty" class="rounded-3xl border border-dashed border-line bg-surface p-4 text-center">
               <img src={placeholder.hive} alt="" width="800" height="600" class="mx-auto aspect-[4/3] w-full max-w-xs rounded-2xl" />

@@ -27,8 +27,10 @@ interface Props {
   square?: boolean;
   /** รูปแรกโหลดทันที (หน้าสมุดพก) */
   eager?: boolean;
+  /** เมื่อช่องรูปกว้างไม่เกิน 480px ใช้ไฟล์เดียวกับรูปย่อ และเปิดรูปเต็มเมื่อขยาย */
+  compactPreview?: boolean;
 }
-const { photos, video, videoPoster, label, kind, caption, videoTitle, sizes, square = false, eager = false } = Astro.props;
+const { photos, video, videoPoster, label, kind, caption, videoTitle, sizes, square = false, eager = false, compactPreview = false } = Astro.props;
 const totalMedia = photos.length + (video ? 1 : 0);
 // ข้อความที่เห็นบนปุ่ม — aria-label ต้องมีข้อความนี้ (WCAG 2.5.3) · gallery-preview.ts อัปเดตทั้งสองเมื่อเลื่อนรูป
 const counterText = totalMedia > 1 ? `1/${totalMedia}` : photos.length > 0 ? 'ขยาย' : 'วิดีโอ';
@@ -48,18 +50,21 @@ const videoHref = video?.key ? `/video/${video.key}` : `https://www.youtube.com/
           data-gallery-main
           data-zoom-index="0"
         >
-          <img
-            src={`/img/${photos[0]!.key}`}
-            srcset={photoSrcset(`/img/${photos[0]!.key}`)}
-            sizes={sizes}
-            width="800"
-            height="600"
-            alt={photos[0]!.alt}
-            loading={eager ? 'eager' : undefined}
-            fetchpriority={eager ? 'high' : undefined}
-            class="size-full object-cover transition-opacity duration-150"
-            data-gallery-img
-          />
+          <picture>
+            {compactPreview && <source media="(max-width: 512px)" srcset={thumbUrl(`/img/${photos[0]!.key}`)} />}
+            <img
+              src={`/img/${photos[0]!.key}`}
+              srcset={photoSrcset(`/img/${photos[0]!.key}`)}
+              sizes={sizes}
+              width="800"
+              height="600"
+              alt={photos[0]!.alt}
+              loading={eager ? 'eager' : undefined}
+              fetchpriority={eager ? 'high' : undefined}
+              class="size-full object-cover transition-opacity duration-150"
+              data-gallery-img
+            />
+          </picture>
         </a>
       ) : null}
 
@@ -110,6 +115,7 @@ const videoHref = video?.key ? `/video/${video.key}` : `https://www.youtube.com/
             >
               <img
                 src={thumbUrl(`/img/${p.key}`)}
+                fetchpriority={compactPreview ? 'low' : undefined}
                 width="160"
                 height="160"
                 alt=""

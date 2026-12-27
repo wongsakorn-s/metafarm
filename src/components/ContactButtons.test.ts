@@ -68,10 +68,23 @@ describe('MediaGallery', () => {
   const base = { video: null, videoPoster: '/p.jpg', label: 'A25', kind: 'รัง' as const, caption: 'รัง A25', videoTitle: 'วิดีโอ', sizes: '100vw' };
   const photos = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `hive/${i}.webp`, alt: `รูป ${i + 1}` }));
 
+  it('สมุดพกรังบนมือถือใช้รูปย่อร่วมกับภาพหลัก แต่ยังขยายได้เต็มขนาด', async () => {
+    const c = await AstroContainer.create();
+    const d = doc(await c.renderToString(MediaGallery, { props: { ...base, photos: photos(2), eager: true, compactPreview: true } }));
+    const source = d.querySelector('[data-gallery-main] source')!;
+    const thumb = d.querySelector('[data-gallery-thumb] img')!;
+    expect(source.getAttribute('media')).toBe('(max-width: 512px)');
+    expect(source.getAttribute('srcset')).toBe(thumb.getAttribute('src'));
+    expect(thumb.getAttribute('fetchpriority')).toBe('low');
+    expect(d.querySelector('[data-gallery-img]')!.getAttribute('fetchpriority')).toBe('high');
+    expect(d.querySelector('[data-gallery-main]')!.getAttribute('href')).toBe('/img/hive/0.webp');
+  });
+
   it('หลายรูป: ปุ่มขยายแสดง "1/N" และ aria-label ขึ้นต้นด้วยตัวเลขเดียวกัน', async () => {
     const c = await AstroContainer.create();
     const d = doc(await c.renderToString(MediaGallery, { props: { ...base, photos: photos(3) } }));
     const btn = d.querySelector('[data-gallery-expand]')!;
+    expect(d.querySelector('[data-gallery-main] source')).toBeNull();
     expect(d.querySelector('[data-gallery-counter]')!.textContent).toBe('1/3');
     expect(btn.getAttribute('aria-label')).toBe('1/3 · ดูขยาย');
     expect(d.querySelectorAll('[data-gallery-thumb]').length).toBe(3);

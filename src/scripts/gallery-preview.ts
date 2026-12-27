@@ -8,6 +8,7 @@ export function initGalleryPreview() {
 
     const rawLink = gallery.querySelector<HTMLAnchorElement>('[data-gallery-main]');
     const rawImg = gallery.querySelector<HTMLImageElement>('[data-gallery-img]');
+    const compactSource = rawLink?.querySelector('picture source');
     const rawVideo = gallery.querySelector<HTMLElement>('[data-gallery-video]');
     const iconSearch = gallery.querySelector<HTMLElement>('[data-gallery-icon-search]');
     const iconVideo = gallery.querySelector<HTMLElement>('[data-gallery-icon-video]');
@@ -65,21 +66,24 @@ export function initGalleryPreview() {
         if (iconSearch) iconSearch.classList.remove('hidden');
         if (iconVideo) iconVideo.classList.add('hidden');
 
-        // เปลี่ยนรูปหลักแบบนุ่มนวล
         if (rawImg && src && rawImg.getAttribute('src') !== src) {
-          rawImg.style.opacity = '0.7';
-          const imgLoader = new Image();
-          imgLoader.src = src;
-          imgLoader.onload = () => {
-            rawImg.src = src;
+          const showPhoto = () => {
             if (srcset) rawImg.srcset = srcset;
+            rawImg.src = src;
             if (alt) rawImg.alt = alt;
             rawImg.style.opacity = '1';
           };
-          imgLoader.onerror = () => {
-            rawImg.src = src;
-            rawImg.style.opacity = '1';
-          };
+          if (compactSource) {
+            // ซิงก์ทั้งสองขนาดเมื่อหมุนจอ และให้เบราว์เซอร์เลือกไฟล์โดยไม่โหลดรูปเต็มล่วงหน้า
+            const preview = thumb.querySelector('img');
+            if (preview) compactSource.setAttribute('srcset', preview.src);
+            showPhoto();
+          } else {
+            rawImg.style.opacity = '0.7';
+            const imgLoader = new Image();
+            imgLoader.onload = imgLoader.onerror = showPhoto;
+            imgLoader.src = src;
+          }
         }
       }
 
