@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorResponse, etagMatches, jsonResponse } from './http.ts';
+import { etagMatches, jsonResult } from './http.ts';
 
 describe('etagMatches', () => {
   const etag = '"abc123"';
@@ -7,18 +7,15 @@ describe('etagMatches', () => {
   it.each([[null], [undefined], [''], ['"zzz"'], ['abc1234'], ['"abc12"']])('ไม่ตรง: %s', (h) => expect(etagMatches(h as string, etag)).toBe(false));
 });
 
-describe('jsonResponse & errorResponse', () => {
-  it('jsonResponse ตั้ง Content-Type พร้อม utf-8 และสถานะถูกต้อง', async () => {
-    const res = jsonResponse({ message: 'ทดสอบ' }, 201);
-    expect(res.status).toBe(201);
+describe('jsonResult', () => {
+  it.each([
+    { ok: true, status: 200, message: 'เพิ่มแล้ว 1 รูป' },
+    { ok: false, status: 422, message: 'ช่องรูปเต็ม' },
+  ])('ส่งผลอัปโหลดเป็น JSON ภาษาไทยพร้อมสถานะ $status', async ({ ok, status, message }) => {
+    const body = { ok, message, added: ok ? 1 : 0 };
+    const res = jsonResult(body);
+    expect(res.status).toBe(status);
     expect(res.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
-    expect(await res.json()).toEqual({ message: 'ทดสอบ' });
-  });
-
-  it('errorResponse คืน { error } พร้อมสถานะที่ระบุ', async () => {
-    const res = errorResponse('เกิดข้อผิดพลาด', 400);
-    expect(res.status).toBe(400);
-    expect(res.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
-    expect(await res.json()).toEqual({ error: 'เกิดข้อผิดพลาด' });
+    expect(await res.json()).toEqual(body);
   });
 });

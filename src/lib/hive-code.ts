@@ -33,13 +33,6 @@ export function splitHiveCode(code: string): { prefix: string; num: number } {
   return m ? { prefix: m[1]!, num: Number(m[2]) } : { prefix: code, num: 0 };
 }
 
-/** เรียงแบบคนอ่าน: A2 < A10 < B1 */
-export function compareHiveCodes(a: string, b: string): number {
-  const x = splitHiveCode(a),
-    y = splitHiveCode(b);
-  return x.prefix === y.prefix ? x.num - y.num : x.prefix < y.prefix ? -1 : 1;
-}
-
 /** รหัสที่เสนอให้รังใหม่: ชุดตัวอักษรเดียวกับรังที่เพิ่มล่าสุด · เลขถัดจากเลขสูงสุดของชุดนั้น */
 export function suggestNextCode(latest: string | null, codes: string[]): string {
   const prefix = latest ? splitHiveCode(latest).prefix : 'A';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bareNumber, compareHiveCodes, expandCodeFields, isHiveCode, normalizeHiveCode, splitHiveCode, suggestNextCode, withPrefix } from './hive-code.ts';
+import { bareNumber, expandCodeFields, isHiveCode, normalizeHiveCode, splitHiveCode, suggestNextCode, withPrefix } from './hive-code.ts';
 
 describe('normalizeHiveCode', () => {
   it('ตัวอักษรอื่นนอกจาก A ได้ · ตัวเล็ก/ช่องว่าง/ขีด/0 นำหน้า', () => {
@@ -28,12 +28,6 @@ describe('isHiveCode / bareNumber / splitHiveCode', () => {
   });
   it('แยกตัวอักษร/เลข', () => {
     expect(splitHiveCode('AB108')).toEqual({ prefix: 'AB', num: 108 });
-  });
-});
-
-describe('compareHiveCodes', () => {
-  it('เรียงแบบคนอ่าน (A2 ก่อน A10 · ชุด A ก่อน B)', () => {
-    expect(['B1', 'A10', 'A2', 'G108', 'A1'].sort(compareHiveCodes)).toEqual(['A1', 'A2', 'A10', 'B1', 'G108']);
   });
 });
 

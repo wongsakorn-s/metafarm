@@ -32,6 +32,10 @@ describe('outcomeOf', () => {
       message: 'ไม่พบรัง A99999',
     });
   });
+  it('ข้ามทุกรูป → เก็บสาเหตุจากเซิร์ฟเวอร์ไว้ให้แก้ไข', () => {
+    const message = 'ข้าม 1 ไฟล์ (IMG_1.heic: ไม่ใช่รูป JPEG/PNG/WebP)';
+    expect(outcomeOf({ status: 422, url: at('/admin/gallery'), json: { ok: false, message } })).toEqual({ kind: 'invalid', message });
+  });
   it('ล็อกอินหมดอายุ (เด้งไปหน้าล็อกอิน) / 403 → รอคนจัดการ', () => {
     expect(outcomeOf({ status: 200, url: at('/admin/login?next=%2Fadmin'), json: null }).kind).toBe('session');
     expect(outcomeOf({ status: 403, url: at('/admin/hives/A12'), json: null }).kind).toBe('session');
@@ -52,7 +56,8 @@ describe('outcomeOf', () => {
 describe('timeoutFor', () => {
   it('บันทึกงาน 15 วิ · รูปตามขนาด ไม่เกิน 3 นาที', () => {
     expect(timeoutFor('record', 0)).toBe(15_000);
-    expect(timeoutFor('photo', 2 * 1048576)).toBe(70_000);
+    expect(timeoutFor('photo', 0)).toBe(30_000);
+    expect(timeoutFor('photo', 1.5 * 1048576)).toBe(70_000);
     expect(timeoutFor('photo', 50 * 1048576)).toBe(180_000);
   });
 });
