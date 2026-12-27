@@ -3,6 +3,9 @@
 // ไม่ได้เชื่อมต่อ Cloudflare จริง: ใช้ข้อมูลในเครื่อง (ซึ่งควรเหมือนที่จะนำขึ้น) + ไฟล์ในโปรเจกต์
 // ส่วนของเจ้าของฟาร์ม (ติดต่อ/ราคา/รูป/ข้อมูลรัง) เช็กได้ที่หน้า /admin/readiness เช่นกัน
 import { readFileSync, readdirSync } from 'node:fs';
+import { drizzle } from 'drizzle-orm/d1';
+import * as schema from '../src/db/schema.ts';
+import { getReadinessData } from '../src/server/readiness-data.ts';
 import { getPlatformProxy } from 'wrangler';
 import { parseSettingRows } from '../src/lib/settings.ts';
 
@@ -24,7 +27,6 @@ check(
 const { env, dispose } = await getPlatformProxy();
 let settings;
 try {
-  const one = async (sql) => (await env.DB.prepare(sql).first()) ?? {};
   settings = parseSettingRows((await env.DB.prepare('SELECT key, value FROM settings').all()).results);
 
   // --- ช่องทางติดต่อ (เจ้าของฟาร์มกรอกที่ /admin/settings) ---
@@ -49,48 +51,53 @@ try {
   check(warnings, c.mapUrl !== '' && !/[?&]q=/.test(c.mapUrl), 'มีลิงก์แผนที่ตำแหน่งฟาร์ม', `ลิงก์แผนที่ว่างหรือเป็นลิงก์ค้นหาตามที่อยู่ ไม่ใช่ตำแหน่งฟาร์ม (${c.mapUrl || 'ว่าง'})`);
 
   // --- ข้อมูลในฐานข้อมูล ---
-  const owners = (await one("SELECT count(*) n FROM users WHERE role = 'owner' AND active = 1")).n;
-  check(blockers, owners >= 1, 'มีผู้ใช้ owner ในฐานข้อมูล', 'ไม่มีผู้ใช้ owner (หลังบ้านจะเข้าไม่ได้) — สร้างด้วย bun run user:create -- --print-sql');
-  const unconfirmed = (
-    await one('SELECT count(*) n FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.published = 1 AND v.price_confirmed = 0')
-  ).n;
-  check(blockers, unconfirmed === 0, 'ราคาสินค้าทุกรายการยืนยันแล้ว', `ราคาสินค้า ${unconfirmed} ตัวเลือกยังเป็นตัวอย่าง (เว็บแสดงป้าย "ราคาตัวอย่าง") — แก้ที่ /admin/products`);
-  const noImg = (await one('SELECT count(*) n FROM products WHERE published = 1 AND image_key IS NULL')).n;
-  check(warnings, noImg === 0, 'สินค้าทุกชิ้นมีรูปจริง', `${noImg} สินค้ายังใช้รูปชั่วคราว — อัปโหลดที่ /admin/products`);
-  const unknown = (await one("SELECT count(*) n FROM hives WHERE notes LIKE '%???%'")).n;
-  check(warnings, unknown === 0, 'ไม่มีรังที่มีข้อมูล ??? ค้างอยู่', `${unknown} รังยังมีข้อมูลที่ไม่ทราบ (???) — เติมหรือตั้งเป็น "ไม่ทราบจริง ๆ" ที่ /admin/todo`);
-  const noPhoto = (
-    await one(
-      "SELECT count(*) n FROM hives h WHERE h.status = 'active' AND NOT EXISTS (SELECT 1 FROM hive_media m WHERE m.hive_id = h.id AND m.kind = 'passport')",
-    )
-  ).n;
-  check(warnings, noPhoto === 0, 'ทุกรังที่ยังอยู่มีรูปสมุดพก', `${noPhoto} รังที่ยังอยู่ไม่มีรูปสมุดพก — ถ่ายรูปที่ /admin/photos`);
-  const saleNoMedia = (
-    await one(
-      "SELECT count(*) n FROM hives h WHERE h.for_sale = 1 AND h.status = 'active' AND (SELECT count(*) FROM hive_media m WHERE m.hive_id = h.id AND m.kind = 'sale') < 3",
-    )
-  ).n;
-  check(warnings, saleNoMedia === 0, 'รังที่ตั้งขายมีรูปขายครบ 3 รูป', `${saleNoMedia} รังที่ตั้งขายมีรูปขายไม่ครบ 3 รูป`);
+  const owners = await env.DB.prepare("SELECT count(*) n FROM users WHERE role = 'owner' AND active = 1").first('n');
+  check(
+    blockers,
+    owners >= 1,
+    'มีผู้ใช้ owner ในฐานข้อมูล',
+    'ไม่มีผู้ใช้ owner (หลังบ้านจะเข้าไม่ได้) — สร้างด้วย bun run user:create -- --email owner@metafarm.local --generate',
+  );
+  const db = drizzle(env.DB, { schema });
+  const { unconfirmedPrices, productsWithoutImage, incompleteHives, activeHivesWithoutPhoto, saleHivesNotReady, heroStatus } = await getReadinessData(
+    db,
+    settings.heroHive,
+  );
+  check(blockers, unconfirmedPrices === 0, 'ราคาตัวเลือกที่แสดงบนเว็บยืนยันแล้ว', `ราคาสินค้า ${unconfirmedPrices} ตัวเลือกยังเป็นตัวอย่าง — แก้ที่ /admin/products`);
+  check(warnings, productsWithoutImage === 0, 'สินค้าที่เผยแพร่มีรูปครบ', `สินค้า ${productsWithoutImage} รายการยังใช้รูปชั่วคราว — อัปโหลดที่ /admin/products`);
+  check(warnings, incompleteHives === 0, 'ไม่มีรังที่มีข้อมูล ??? ค้างอยู่', `รัง ${incompleteHives} รังยังมีข้อมูลที่ไม่ทราบ (???) — ตรวจที่ /admin/todo`);
+  check(warnings, activeHivesWithoutPhoto === 0, 'ทุกรังที่ยังอยู่มีรูปสมุดพก', `รังที่ยังอยู่ ${activeHivesWithoutPhoto} รังไม่มีรูปสมุดพก — ถ่ายรูปที่ /admin/photos`);
+  check(
+    warnings,
+    saleHivesNotReady === 0,
+    'ไม่มีรังตั้งขายที่ขาดรูปหรือวิดีโอ',
+    `รังตั้งขาย ${saleHivesNotReady} รังมีรูปขายไม่ถึง 3 รูปหรือขาดวิดีโอ — ตรวจที่ /admin/hives?forSale=1`,
+  );
+  check(
+    warnings,
+    heroStatus !== 'missing',
+    heroStatus === 'logo' ? 'หน้าแรกใช้โลโก้ฟาร์ม' : 'พบรูปสมุดพกสำหรับหน้าแรกใน D1',
+    'รังที่เลือกไว้ไม่มีรูปสมุดพก หน้าแรกจึงแสดงโลโก้ — ตรวจที่ /admin/settings/home#hero',
+  );
 } finally {
   await dispose();
 }
 
 // --- เนื้อหา ---
-for (const f of readdirSync('content/training')) {
+for (const f of readdirSync('content/training').filter((name) => name.endsWith('.md'))) {
   const slug = f.replace(/\.md$/, '');
   const md = readFileSync(`content/training/${f}`, 'utf8');
-  const sampleInFile = /priceIsSample:\s*true/.test(md);
+  const sampleInFile = !/^priceIsSample:\s*false\s*$/m.test(md.split('---')[1] ?? '');
   const confirmed = settings.courses[slug]?.confirmed === true;
   check(
     warnings,
     !sampleInFile || confirmed,
     `อบรม ${slug}: ราคา/ระยะเวลายืนยันแล้ว`,
-    `อบรม ${slug}: ราคาและระยะเวลายังเป็นตัวอย่าง — ยืนยันที่ /admin/settings#courses (เนื้อหาหลักสูตรยังเป็นหัวข้อโดยสังเขป)`,
+    `อบรม ${slug}: ราคาและระยะเวลายังเป็นตัวอย่าง — ยืนยันที่ /admin/settings/home#courses (เนื้อหาหลักสูตรยังเป็นหัวข้อโดยสังเขป)`,
   );
 }
 const privacy = readFileSync('content/pages/privacy.md', 'utf8');
 check(warnings, !/ร่างเบื้องต้น/.test(privacy), 'นโยบายความเป็นส่วนตัวผ่านการทบทวนแล้ว', 'content/pages/privacy.md ยังเป็นร่างเบื้องต้น ควรให้เจ้าของเว็บ/ผู้รู้ทบทวนก่อนเปิดจริง');
-check(warnings, false, '', 'รูป hero และรูปประกอบหน้าอื่นที่เป็นรูปชั่วคราว (public/placeholder/) ยังไม่ได้เปลี่ยน');
 
 console.log('ผ่านแล้ว:');
 ok.forEach((m) => console.log(`  ✅ ${m}`));
