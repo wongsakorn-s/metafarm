@@ -18,12 +18,6 @@ export const GRID_COLS: Record<number, string> = {
   7: 'sm:grid-cols-7',
 };
 
-export const kindLabel: Record<MediaKind, string> = {
-  passport: 'รูปสมุดพก',
-  sale: 'รูปสำหรับขาย',
-  video: 'วิดีโอ',
-};
-
 export interface ImageType {
   mime: 'image/jpeg' | 'image/png' | 'image/webp';
   ext: 'jpg' | 'png' | 'webp';

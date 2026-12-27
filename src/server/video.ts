@@ -129,8 +129,6 @@ export async function attachHiveVideo(db: Db, bucket: R2Bucket, user: SessionUse
 
 // ---------- วิดีโอแนะนำฟาร์ม (หน้าแรก) ----------
 
-export type HomeVideo = { key: string; youtubeId?: undefined } | { youtubeId: string; key?: undefined } | null;
-
 const upsert = (db: Db, key: string, value: string) =>
   db
     .insert(settings)

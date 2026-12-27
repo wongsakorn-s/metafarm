@@ -64,7 +64,6 @@ export function parsePowerDaily(json: unknown): WeatherDay[] {
   return out;
 }
 
-const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 const dayOfYear = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`);
   return Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1;
@@ -89,7 +88,6 @@ export function yearsToFetch(have: Record<number, number>, startIso: string, tod
   }
   return out;
 }
-export const daysInYear = (y: number) => (isLeap(y) ? 366 : 365);
 
 // ---------- รายเดือน ----------
 

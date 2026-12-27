@@ -224,11 +224,6 @@ export async function setVideo(db: Db, bucket: R2Bucket, user: SessionUser, hive
   await commitVideoSlot(bucket, { old: old.map((o) => o.key), newKey: null, write: () => db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]) });
   return { ok: true };
 }
-/** สรุปความพร้อมของรังที่ตั้งขาย (ใช้เตือนในหน้ารัง) */
-export function saleReadiness(media: MediaRow[]) {
-  const n = (k: string) => media.filter((m) => m.kind === k).length;
-  return { passport: n('passport'), sale: n('sale'), video: n('video') };
-}
 
 // ---------- เรียงลำดับ (รูปสมุดพกกับรูปสำหรับขายเรียงแยกกัน) ----------
 

@@ -1,5 +1,5 @@
 // ล็อตน้ำผึ้ง (Phase 4.3): รวมการเก็บน้ำหวาน → ล็อต → บรรจุขวด (เพิ่มสต็อก) → ขาย (แบ่งขวดตามล็อต เก่าก่อน)
-import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, like, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { z } from 'zod';
 import { auditLogs, bottlings, hiveEvents, hives, honeyLots, lotSources, orderItemLots, productVariants, products } from '../db/schema.ts';
@@ -266,9 +266,4 @@ export async function deleteLot(db: Db, user: SessionUser, code: string): Promis
   ]);
   if (!(await db.query.honeyLots.findFirst({ where: eq(honeyLots.id, lot.id), columns: { id: true } }))) return { ok: true };
   return { ok: false, error: 'ล็อตนี้บรรจุขวดแล้ว — ลบการบรรจุทุกรายการก่อน แล้วจึงลบล็อตได้' };
-}
-
-export async function lotCodesByIds(db: Db, ids: number[]) {
-  if (!ids.length) return new Map<number, string>();
-  return new Map((await db.select({ id: honeyLots.id, code: honeyLots.code }).from(honeyLots).where(inArray(honeyLots.id, ids))).map((r) => [r.id, r.code]));
 }

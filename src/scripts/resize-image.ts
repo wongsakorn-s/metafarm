@@ -59,9 +59,6 @@ export async function prepareImage(file: File): Promise<Prepared> {
   }
 }
 
-/** ย่อรูปเดียว (หน้าสินค้า) */
-export const resizeImage = async (file: File) => (await prepareImage(file)).file;
-
 /**
  * ย่อทีละรูป (ไม่ทำพร้อมกัน) — รูปกล้อง 12 MP ใช้หน่วยความจำ ~50 MB ต่อรูปตอนถอดรหัส
  * ถ้าย่อ 6 รูปพร้อมกัน มือถือสเปกต่ำอาจรีโหลดหน้าเอง
